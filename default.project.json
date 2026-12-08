@@ -31,15 +31,23 @@
     },
     "Lighting": {
       "$properties": {
+        "ClockTime": 14,
+        "Brightness": 3,
         "Ambient": [
-          0,
-          0,
-          0
+          0.5,
+          0.5,
+          0.5
         ],
-        "Brightness": 2,
+        "OutdoorAmbient": [
+          0.6,
+          0.6,
+          0.6
+        ],
         "GlobalShadows": true,
         "Outlines": false,
-        "Technology": "Voxel"
+        "Technology": "ShadowMap",
+        "EnvironmentDiffuseScale": 0.5,
+        "EnvironmentSpecularScale": 0.5
       }
     },
     "SoundService": {

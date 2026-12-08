@@ -17,6 +17,7 @@ Remotes.CLIENT_TO_SERVER = {
 	"BuyRequest", -- (itemId)
 	"LoadoutRequest", -- (primary, sidearm)
 	"QueueRequest", -- (modeId or nil)
+	"DebugTeleport", -- TESTING_MODE only: F9 toggles lobby <-> arena center
 }
 
 -- Server -> client updates.

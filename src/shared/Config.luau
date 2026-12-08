@@ -14,6 +14,10 @@ Config.DEBUG_KEY_TOGGLE_LOBBY_ARENA = Enum.KeyCode.F9
 -- Server
 Config.MAX_PLAYERS = 10
 
+-- Spawning
+Config.LOBBY_RESPAWN_DELAY = 3 -- seconds after dying (outside a match) before respawning in the lobby
+Config.SPAWN_ROOT_HEIGHT = 3 -- HumanoidRootPart height above the floor when a character is placed
+
 -- Modes. teamSize is players per team; players is the exact number needed to start.
 -- DM (free-for-all) uses minPlayers / maxPlayers instead.
 Config.Modes = {

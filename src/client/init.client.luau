@@ -29,4 +29,12 @@ for _, name in MODULE_ORDER do
 	modules[name] = require(script:WaitForChild(name))
 end
 
+-- Modules that need to set something up expose Start(); they run in the same order.
+for _, name in MODULE_ORDER do
+	local module = modules[name]
+	if type(module.Start) == "function" then
+		module.Start()
+	end
+end
+
 print(string.format("[%s] client started", Config.GAME_TITLE))
