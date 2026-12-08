@@ -22,6 +22,31 @@ Config.CLIENT_FIRE_MIN_GAP = 0.92 -- the client never sends two shots closer tha
 Config.DIRECTION_UNIT_TOLERANCE = 0.01 -- how far the direction's length may be from 1
 Config.TRACER_DURATION = 0.06 -- seconds a bullet tracer stays visible
 
+-- Weapon feel (client only: view model, recoil, ADS, crosshair, hit markers)
+Config.VIEWMODEL_OFFSET = Vector3.new(0.6, -0.6, -1.2) -- idle position in front of the camera (studs)
+Config.VIEWMODEL_ADS_OFFSET = Vector3.new(0, -0.32, -1.0) -- aiming: centered under the crosshair
+Config.VIEWMODEL_SCALE = 0.6 -- weapon models are sized for hands; shrink them in first person
+Config.ADS_TIME = 0.15 -- seconds to aim in or out (FOV tween and view model move)
+Config.VIEWMODEL_BOB_AMPLITUDE = Vector2.new(0.04, 0.03) -- studs sideways / up at full walk speed
+Config.VIEWMODEL_BOB_FREQUENCY = 9 -- radians per second at WALK_SPEED
+Config.VIEWMODEL_ADS_BOB_SCALE = 0.2 -- bob and sway while aiming
+Config.VIEWMODEL_SWAY_PER_PIXEL = 0.004 -- radians of lag per pixel of mouse movement
+Config.VIEWMODEL_SWAY_MAX = 0.08 -- radians
+Config.VIEWMODEL_SWAY_RETURN = 10 -- how fast sway settles (per second)
+Config.VIEWMODEL_KICK_BACK = 0.15 -- studs the weapon moves back per shot
+Config.VIEWMODEL_KICK_ROTATION = 4 -- degrees the muzzle rotates up per shot
+Config.VIEWMODEL_KICK_TIME = 0.08 -- seconds to settle after a shot
+Config.VIEWMODEL_RELOAD_DIP = 0.6 -- studs down at the middle of a reload
+Config.VIEWMODEL_RELOAD_TILT = 25 -- degrees of roll at the middle of a reload
+Config.VIEWMODEL_EQUIP_DROP = 1.0 -- studs below the idle position when an equip starts
+Config.VIEWMODEL_EQUIP_TILT = 40 -- degrees the muzzle points down when an equip starts
+Config.MUZZLE_FLASH_DURATION = 0.05
+Config.CROSSHAIR_MIN_GAP = 0.008 -- fraction of screen height, so the lines never touch at 0 spread
+Config.HIT_MARKER_DURATION = 0.2
+Config.HIT_MARKER_KILL_DURATION = 0.45
+Config.HIT_MARKER_KILL_SCALE = 1.6
+Config.DAMAGE_ARC_FADE = 1 -- seconds
+
 -- Range dummies
 Config.DUMMY_HEALTH = 100
 Config.DUMMY_RESPAWN = 3

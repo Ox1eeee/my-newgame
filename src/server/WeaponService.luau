@@ -139,16 +139,11 @@ end
 
 -- Bloom right now (it recovers at bloomRecoverRate after bloomRecoverDelay without firing).
 local function currentBloom(rt, weapon, now)
-	local bloom = rt.bloom[weapon.id]
-	if not bloom then
-		return 0
-	end
-	local idle = now - bloom.lastShot - weapon.bloomRecoverDelay
-	return math.max(0, bloom.value - weapon.bloomRecoverRate * math.max(0, idle))
+	return Utils.getBloom(weapon, rt.bloom[weapon.id], now)
 end
 
 local function addBloom(rt, weapon, now, value)
-	rt.bloom[weapon.id] = { value = math.min(weapon.bloomMax, value + weapon.bloomPerShot), lastShot = now }
+	rt.bloom[weapon.id] = Utils.addBloom(weapon, value, now)
 end
 
 local function buildRaycastParams(player)
