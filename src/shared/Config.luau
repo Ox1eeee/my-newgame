@@ -18,6 +18,7 @@ Config.MAX_PLAYERS = 10
 Config.LOBBY_LOADOUT = { primary = "AssaultRifle", sidearm = "Pistol", knife = "Knife" } -- infinite ammo in the lobby
 Config.FIRE_ORIGIN_MAX_DISTANCE = 6 -- studs between the claimed shot origin and the shooter's Head
 Config.FIRE_INTERVAL_TOLERANCE = 0.9 -- shots may arrive this fraction of (1 / rof) apart, for network jitter
+Config.CLIENT_FIRE_MIN_GAP = 0.97 -- the client never sends two shots closer than this fraction of (1 / rof)
 Config.DIRECTION_UNIT_TOLERANCE = 0.01 -- how far the direction's length may be from 1
 Config.TRACER_DURATION = 0.06 -- seconds a bullet tracer stays visible
 

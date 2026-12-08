@@ -77,10 +77,10 @@ local function runFireLoop()
 		local now = os.clock()
 		if now >= nextShotTime and now >= equipUntil and isAlive() then
 			sendShot()
-			-- Keep the schedule while holding fire so low frame rates don't slow automatic weapons.
+			-- Keep the schedule while holding fire so low frame rates don't slow automatic weapons,
+			-- but never schedule the next shot closer than the server accepts.
 			local interval = shotInterval()
-			local base = if now - nextShotTime < interval then nextShotTime else now
-			nextShotTime = base + interval
+			nextShotTime = math.max(nextShotTime + interval, now + interval * Config.CLIENT_FIRE_MIN_GAP)
 			if not weapon.auto then
 				firing = false
 			end
