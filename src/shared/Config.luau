@@ -1,0 +1,118 @@
+-- Config: every general tuning number for the game (docs/DESIGN.md section 4, plus the modes from section 2).
+-- Weapon numbers live in Weapons.luau. No other file may hardcode tuning values.
+local Config = {}
+
+Config.GAME_TITLE = "STRIKE"
+
+-- Testing. When true: a match can start with 1 player, missing players are replaced by stationary
+-- test bots, the debug keys work, and every hit is printed to the Output.
+Config.TESTING_MODE = false
+Config.TEST_BOT_HEALTH = 100
+Config.DEBUG_KEY_CYCLE_WEAPONS = Enum.KeyCode.F5
+Config.DEBUG_KEY_TOGGLE_LOBBY_ARENA = Enum.KeyCode.F9
+
+-- Server
+Config.MAX_PLAYERS = 10
+
+-- Modes. teamSize is players per team; players is the exact number needed to start.
+-- DM (free-for-all) uses minPlayers / maxPlayers instead.
+Config.Modes = {
+	{ id = "1v1", displayName = "1v1", teamSize = 1, players = 2 },
+	{ id = "2v2", displayName = "2v2", teamSize = 2, players = 4 },
+	{ id = "3v3", displayName = "3v3", teamSize = 3, players = 6 },
+	{ id = "4v4", displayName = "4v4", teamSize = 4, players = 8 },
+	{ id = "5v5", displayName = "5v5", teamSize = 5, players = 10 },
+	{ id = "DM", displayName = "DM", freeForAll = true }, -- player limits filled in from DM_* below
+}
+
+-- Player
+Config.MAX_HEALTH = 100
+Config.WALK_SPEED = 16
+Config.CROUCH_SPEED = 8
+Config.JUMP_HEIGHT = 4.5
+Config.FOV_DEFAULT = 80
+Config.EQUIP_TIME = 0.35
+Config.CROUCH_CAMERA_DROP = 1.2
+
+-- Sensitivity. Look degrees per pixel = LOOK_DEGREES_PER_PIXEL_* x sens.
+Config.SENS_DEFAULT = 1.0
+Config.SENS_MIN = 0.2
+Config.SENS_MAX = 3.0
+Config.LOOK_DEGREES_PER_PIXEL_PC = 0.1
+Config.LOOK_DEGREES_PER_PIXEL_TOUCH = 0.25
+
+-- Spread multipliers (the ADS value is overridden per weapon by adsSpreadMult).
+Config.SpreadMultipliers = {
+	STAND = 1.0,
+	MOVING = 1.6,
+	AIRBORNE = 3.0,
+	CROUCH = 0.7,
+	ADS = 0.6,
+}
+Config.MOVING_SPEED_THRESHOLD = 3 -- studs/s of horizontal speed above which a player counts as MOVING
+
+-- Timers (seconds)
+Config.QUEUE_COUNTDOWN = 10
+Config.MATCH_INTRO = 5
+Config.BUY_PHASE = 15
+Config.ROUND_LIVE = 75
+Config.ROUND_END = 5
+Config.MATCH_END = 12
+
+-- Rounds (team modes)
+Config.MAX_ROUNDS = 5
+Config.ROUNDS_TO_WIN = 3
+
+-- Deathmatch
+Config.DM_KILL_TARGET = 30
+Config.DM_TIME_LIMIT = 480
+Config.DM_RESPAWN = 2
+Config.DM_SPAWN_PROTECTION = 2
+Config.DM_MIN_PLAYERS = 4
+Config.DM_MAX_PLAYERS = 10
+
+-- Economy
+Config.STARTING_CREDITS = 800
+Config.ROUND_WIN_REWARD = 2000
+Config.ROUND_LOSS_REWARD = 1500
+Config.LOSS_STREAK_BONUS = 300 -- per consecutive loss
+Config.LOSS_STREAK_BONUS_CAP = 600
+Config.KILL_REWARD = 200
+Config.MAX_CREDITS = 9000
+
+-- Armor. While armor > 0, body and limb hits send ARMOR_DAMAGE_SHARE of the damage to armor and
+-- HEALTH_DAMAGE_SHARE to health. Headshots ignore armor. At 0 armor, health takes full damage.
+Config.Armor = {
+	LIGHT = { points = 25, price = 400 },
+	HEAVY = { points = 50, price = 1000 },
+}
+Config.ARMOR_DAMAGE_SHARE = 0.66
+Config.HEALTH_DAMAGE_SHARE = 0.34
+
+-- Assists: at least ASSIST_MIN_DAMAGE to the victim within ASSIST_WINDOW seconds before the death.
+Config.ASSIST_MIN_DAMAGE = 30
+Config.ASSIST_WINDOW = 8
+
+-- Rate limits
+Config.MAX_FIRE_REQUESTS_PER_SECOND = 30
+Config.MAX_OTHER_REQUESTS_PER_SECOND = 10
+
+-- DM player limits come from the DM_* values so they are only written once.
+for _, mode in Config.Modes do
+	if mode.freeForAll then
+		mode.minPlayers = Config.DM_MIN_PLAYERS
+		mode.maxPlayers = Config.DM_MAX_PLAYERS
+	end
+end
+
+-- Mode lookup by id, e.g. Config.getMode("3v3").
+function Config.getMode(modeId)
+	for _, mode in Config.Modes do
+		if mode.id == modeId then
+			return mode
+		end
+	end
+	return nil
+end
+
+return Config
