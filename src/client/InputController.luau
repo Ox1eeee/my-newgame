@@ -13,8 +13,9 @@ function InputController.Start()
 	if not Config.TESTING_MODE then
 		return
 	end
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if not gameProcessed and input.KeyCode == Config.DEBUG_KEY_TOGGLE_LOBBY_ARENA then
+	-- gameProcessed is ignored on purpose: Roblox's Developer Console also uses F9 and consumes the key.
+	UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode == Config.DEBUG_KEY_TOGGLE_LOBBY_ARENA then
 			Remotes.get("DebugTeleport"):FireServer()
 		end
 	end)
