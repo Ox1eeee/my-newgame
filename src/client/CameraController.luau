@@ -38,7 +38,9 @@ local function onLookDelta(delta, source)
 	-- Zoomed in (ADS / scope): scale with the FOV ratio so the crosshair moves over the target at the same rate.
 	local degrees = perPixel * sensitivity * (fovValue.Value / Config.FOV_DEFAULT)
 	yaw -= delta.X * degrees
-	pitch = Utils.clamp(pitch - delta.Y * degrees, -Config.CAMERA_PITCH_LIMIT, Config.CAMERA_PITCH_LIMIT)
+	-- Keep pitch + recoil inside the limit, so no mouse movement is lost to the render clamp.
+	local limit = Config.CAMERA_PITCH_LIMIT
+	pitch = Utils.clamp(pitch - delta.Y * degrees, -limit - recoilPitch, limit - recoilPitch)
 end
 
 local function trackHidden(instance)
@@ -108,7 +110,7 @@ end
 
 -- Recoil (phase 5): adds a kick in degrees on top of the player's aim.
 function CameraController.addRecoil(pitchDegrees, yawDegrees)
-	recoilPitch += pitchDegrees
+	recoilPitch = math.min(recoilPitch + pitchDegrees, Config.CAMERA_PITCH_LIMIT - pitch)
 	recoilYaw += yawDegrees
 end
 
