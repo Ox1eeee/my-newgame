@@ -98,6 +98,9 @@ local function onLoadoutUpdate(data)
 	equippedSlot = data.equippedSlot
 	lastSlot = data.lastSlot
 	weapon = Weapons.get(loadout[Weapons.SLOT_KEYS[equippedSlot]])
+	if weapon and not weapon.auto then
+		firing = false -- a trigger held from the previous weapon is not a new press
+	end
 	aiming = false
 	CameraController.resetFov()
 	updateSpeed()
