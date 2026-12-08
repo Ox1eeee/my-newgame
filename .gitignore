@@ -1,0 +1,9 @@
+# Project place file
+/my-newgame.rbxlx
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+sourcemap.json
+*.rbxl
