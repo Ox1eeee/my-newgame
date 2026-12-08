@@ -77,7 +77,10 @@ local function runFireLoop()
 		local now = os.clock()
 		if now >= nextShotTime and now >= equipUntil and isAlive() then
 			sendShot()
-			nextShotTime = now + shotInterval()
+			-- Keep the schedule while holding fire so low frame rates don't slow automatic weapons.
+			local interval = shotInterval()
+			local base = if now - nextShotTime < interval then nextShotTime else now
+			nextShotTime = base + interval
 			if not weapon.auto then
 				firing = false
 			end
