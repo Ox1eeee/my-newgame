@@ -88,7 +88,7 @@ end
 -- Moves the model into the hand and welds it there. Parent the model to the character afterwards.
 function WeaponModels.attachToHand(model, hand)
 	model:PivotTo(hand.CFrame * GRIP_OFFSET)
-	weld(hand, model.PrimaryPart)
+	weld(model.PrimaryPart, hand) -- parented to the Handle, so it is destroyed with the model
 end
 
 -- The Muzzle attachment of a built model, or nil.
