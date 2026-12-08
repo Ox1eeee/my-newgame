@@ -29,6 +29,9 @@ local function onCharacterAdded(player, character)
 	character.DescendantAdded:Connect(setCollisionGroup)
 
 	local humanoid = character:WaitForChild("Humanoid")
+	humanoid.WalkSpeed = Config.WALK_SPEED
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = Config.JUMP_HEIGHT
 	humanoid.Died:Connect(function()
 		task.delay(Config.LOBBY_RESPAWN_DELAY, function()
 			if player.Parent == Players and player.Character == character then
