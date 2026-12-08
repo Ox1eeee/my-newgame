@@ -104,6 +104,10 @@ local function onLoadoutUpdate(data)
 	aiming = false
 	CameraController.resetFov()
 	updateSpeed()
+	-- Still holding aim from the previous weapon: aim with the new one (the server cleared ADS on equip).
+	if InputController.isAdsHeld() then
+		setAiming(true)
+	end
 end
 
 -- Temporary until the HUD (later phase): ammo goes to the Output.
