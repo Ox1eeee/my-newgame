@@ -54,7 +54,7 @@ local function show(pool, cframe, size)
 	end)
 end
 
-function Tracers.draw(origin, endpoint, hit)
+function Tracers.draw(origin, endpoint, _weaponId, hit)
 	if not folder then
 		folder = Instance.new("Folder")
 		folder.Name = "ShotFx"
