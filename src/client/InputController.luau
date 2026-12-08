@@ -36,6 +36,7 @@ local KEY_SCOREBOARD = Enum.KeyCode.Tab
 
 local crouchKeysDown = {}
 local crouching = false
+local adsHeld = false
 
 local function updateCrouch()
 	local now = next(crouchKeysDown) ~= nil
@@ -47,6 +48,10 @@ end
 
 function InputController.isCrouching()
 	return crouching
+end
+
+function InputController.isAdsHeld()
+	return adsHeld
 end
 
 local function onInputBegan(input, gameProcessed)
@@ -66,6 +71,7 @@ local function onInputBegan(input, gameProcessed)
 	if inputType == Enum.UserInputType.MouseButton1 then
 		InputController.FireBegan:Fire()
 	elseif inputType == Enum.UserInputType.MouseButton2 then
+		adsHeld = true
 		InputController.AdsBegan:Fire()
 	elseif CROUCH_KEYS[key] then
 		crouchKeysDown[key] = true
@@ -91,6 +97,7 @@ local function onInputEnded(input)
 	if inputType == Enum.UserInputType.MouseButton1 then
 		InputController.FireEnded:Fire()
 	elseif inputType == Enum.UserInputType.MouseButton2 then
+		adsHeld = false
 		InputController.AdsEnded:Fire()
 	elseif CROUCH_KEYS[key] then
 		crouchKeysDown[key] = nil
@@ -121,6 +128,7 @@ function InputController.Start()
 		table.clear(crouchKeysDown)
 		updateCrouch()
 		InputController.FireEnded:Fire()
+		adsHeld = false
 		InputController.AdsEnded:Fire()
 		InputController.ScoreboardHold:Fire(false)
 	end)

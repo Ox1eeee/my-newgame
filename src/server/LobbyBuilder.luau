@@ -15,6 +15,7 @@ local RANGE_LENGTH = 160
 local RANGE_X = 30 -- lane center, along the +X side of the lobby
 local RANGE_BACKSTOP_HEIGHT = 14
 local DUMMY_DISTANCES = { 15, 30, 50, 80, 120, 150 } -- studs from the firing line
+local DUMMY_LANE_OFFSETS = { -10, -6, -2, 2, 6, 10 } -- sideways, so near dummies don't hide far ones
 local BILLBOARD_SIZE = UDim2.fromScale(8, 2) -- studs
 local BILLBOARD_OFFSET = Vector3.new(0, 4, 0)
 local BILLBOARD_MAX_DISTANCE = 120
@@ -129,8 +130,8 @@ function LobbyBuilder.build(modes)
 	)
 
 	local dummyPositions = {}
-	for _, distance in DUMMY_DISTANCES do
-		table.insert(dummyPositions, firingLine + Vector3.new(0, 0, distance))
+	for index, distance in DUMMY_DISTANCES do
+		table.insert(dummyPositions, firingLine + Vector3.new(DUMMY_LANE_OFFSETS[index], 0, distance))
 	end
 
 	model.Parent = workspace

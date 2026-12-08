@@ -1,5 +1,159 @@
 -- DamageService: The only place that applies damage: hit zones, armor split, falloff, kills, assists and damage gating.
 -- Decides whether damage is currently allowed (lobby, buy phase, round end, spawn protection).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
+
 local DamageService = {}
+
+-- Player-vs-player damage is only on during the Live phase / DM live phase (set by later phases).
+local playerDamageEnabled = false
+local dummies = {} -- [Model] = takeDamage(amount) -> health left
+
+function DamageService.setPlayerDamageEnabled(enabled)
+	playerDamageEnabled = enabled
+end
+
+-- Range dummies register here so shots can damage them. takeDamage(amount) returns the health left.
+function DamageService.registerDummy(model, takeDamage)
+	dummies[model] = takeDamage
+end
+
+function DamageService.isDummy(model)
+	return model ~= nil and dummies[model] ~= nil
+end
+
+-- Can this player shoot at all right now? Lobby: yes (range). Match: only while player damage is on.
+function DamageService.canShoot(player)
+	local state = PlayerState.get(player)
+	return state ~= nil and state.alive and (not state.inMatch or playerDamageEnabled)
+end
+
+-- target = { kind = "dummy", model } or { kind = "player", player, humanoid }.
+function DamageService.canDamage(attacker, target)
+	local attackerState = PlayerState.get(attacker)
+	if not attackerState or not attackerState.alive then
+		return false
+	end
+	if target.kind == "dummy" then
+		return true
+	end
+	local victim = target.player
+	local victimState = PlayerState.get(victim)
+	if victim == attacker or not victimState or not victimState.alive then
+		return false
+	end
+	if not playerDamageEnabled or not attackerState.inMatch or not victimState.inMatch then
+		return false -- PvP is off in the lobby and outside the live phase
+	end
+	if attackerState.team ~= nil and attackerState.team == victimState.team then
+		return false -- no friendly fire
+	end
+	return true
+end
+
+local function damageFromRecent(entries, now)
+	local total = 0
+	for _, entry in entries do
+		if now - entry.time <= Config.ASSIST_WINDOW then
+			total += entry.amount
+		end
+	end
+	return total
+end
+
+local function recordDamager(victimState, attacker, amount)
+	local now = os.clock()
+	local entries = victimState.recentDamagers[attacker] or {}
+	for index = #entries, 1, -1 do
+		if now - entries[index].time > Config.ASSIST_WINDOW then
+			table.remove(entries, index)
+		end
+	end
+	table.insert(entries, { time = now, amount = amount })
+	victimState.recentDamagers[attacker] = entries
+end
+
+local function onKill(attacker, victim, weaponId, headshot)
+	local attackerState = PlayerState.get(attacker)
+	local victimState = PlayerState.get(victim)
+	attackerState.kills += 1
+	victimState.deaths += 1
+
+	local now = os.clock()
+	local assisters = {}
+	for damager, entries in victimState.recentDamagers do
+		local damagerState = PlayerState.get(damager)
+		if damager ~= attacker and damagerState and damageFromRecent(entries, now) >= Config.ASSIST_MIN_DAMAGE then
+			damagerState.assists += 1
+			table.insert(assisters, damager.Name)
+		end
+	end
+
+	Remotes.get("KillFeed"):FireAllClients({
+		killer = attacker.Name,
+		victim = victim.Name,
+		weaponId = weaponId,
+		headshot = headshot,
+		assisters = assisters,
+	})
+end
+
+-- Applies one hit. damage is already zone damage x falloff. Returns (damage dealt, killed).
+-- Armor: while armor > 0, body and limb hits send ARMOR_DAMAGE_SHARE to armor and HEALTH_DAMAGE_SHARE
+-- to health; any armor damage beyond the armor left goes to health. Headshots ignore armor.
+function DamageService.applyHit(attacker, target, damage, zone, weaponId)
+	if target.kind == "dummy" then
+		local takeDamage = dummies[target.model]
+		if not takeDamage then
+			return 0, false
+		end
+		return damage, takeDamage(damage) <= 0
+	end
+
+	local victim, humanoid = target.player, target.humanoid
+	local victimState = PlayerState.get(victim)
+	local attackerState = PlayerState.get(attacker)
+	if not humanoid or humanoid.Health <= 0 or not victimState or not attackerState then
+		return 0, false
+	end
+
+	local healthDamage = damage
+	if zone ~= "head" and victimState.armor > 0 then
+		local armorDamage = damage * Config.ARMOR_DAMAGE_SHARE
+		healthDamage = damage * Config.HEALTH_DAMAGE_SHARE
+		if armorDamage > victimState.armor then
+			healthDamage += armorDamage - victimState.armor
+			armorDamage = victimState.armor
+		end
+		PlayerState.setArmor(victim, victimState.armor - armorDamage)
+	end
+	humanoid.Health = math.max(0, humanoid.Health - healthDamage)
+
+	attackerState.damageDealtThisRound += damage
+	recordDamager(victimState, attacker, damage)
+
+	local attackerRoot = attacker.Character and attacker.Character:FindFirstChild("HumanoidRootPart")
+	Remotes.get("DamageTaken"):FireClient(victim, attackerRoot and attackerRoot.Position, damage)
+
+	local killed = humanoid.Health <= 0
+	if killed then
+		onKill(attacker, victim, weaponId, zone == "head")
+	end
+	return damage, killed
+end
+
+-- Tells the attacker about a hit: HitConfirm (zone, killed) and DamageNumber (position, amount, zone, killed).
+function DamageService.notifyHit(attacker, position, amount, zone, killed)
+	if attacker.Parent ~= Players then
+		return
+	end
+	Remotes.get("HitConfirm"):FireClient(attacker, zone, killed)
+	Remotes.get("DamageNumber"):FireClient(attacker, position, math.floor(amount + 0.5), zone, killed)
+end
 
 return DamageService

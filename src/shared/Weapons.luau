@@ -5,6 +5,7 @@ local Weapons = {}
 Weapons.SLOT_PRIMARY = 1
 Weapons.SLOT_SIDEARM = 2
 Weapons.SLOT_KNIFE = 3
+Weapons.SLOT_KEYS = { "primary", "sidearm", "knife" } -- loadout field for each slot number
 
 Weapons.DEFAULT_SIDEARM = "Pistol"
 Weapons.DEFAULT_KNIFE = "Knife"
@@ -185,6 +186,30 @@ end
 -- The weapon with this id (e.g. "AssaultRifle"), or nil.
 function Weapons.get(id)
 	return byId[id]
+end
+
+-- Damage multiplier at a distance: 1 up to fullRange, then linear down to farMult at farRange and beyond.
+function Weapons.getFalloffMultiplier(weapon, distance)
+	local falloff = weapon.falloff
+	if not falloff or distance <= falloff.fullRange then
+		return 1
+	end
+	if distance >= falloff.farRange then
+		return falloff.farMult
+	end
+	local t = (distance - falloff.fullRange) / (falloff.farRange - falloff.fullRange)
+	return 1 + (falloff.farMult - 1) * t
+end
+
+-- Every gun (all weapons except melee), in table order.
+function Weapons.getGuns()
+	local guns = {}
+	for _, weapon in Weapons.List do
+		if not weapon.melee then
+			table.insert(guns, weapon)
+		end
+	end
+	return guns
 end
 
 -- Every weapon in a slot (1 primary, 2 sidearm, 3 knife), in table order. Empty list if none.

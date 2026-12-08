@@ -31,6 +31,11 @@ function ArenaService.getTeamSpawnCount(team)
 	return if list then #list else 0
 end
 
+-- Both spawn-room barrier parts (excluded from bullet raycasts).
+function ArenaService.getBarriers()
+	return { arena.barriers.Blue, arena.barriers.Orange }
+end
+
 -- Every deathmatch spawn point CFrame.
 function ArenaService.getDMSpawns()
 	return arena.dmSpawns
