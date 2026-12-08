@@ -202,6 +202,30 @@ function Weapons.getFalloffMultiplier(weapon, distance)
 end
 
 -- Every gun (all weapons except melee), in table order.
+-- The weapon's 30-entry sideways recoil pattern in degrees (deterministic, so players can learn it).
+-- Seeded per weapon id: a slow sine drift plus a small seeded wobble, scaled by recoil.yaw.
+local recoilPatterns = {}
+function Weapons.getRecoilPattern(weapon)
+	local pattern = recoilPatterns[weapon.id]
+	if pattern then
+		return pattern
+	end
+	local seed = 0
+	for index = 1, #weapon.id do
+		seed = (seed * 31 + string.byte(weapon.id, index)) % 2147483647
+	end
+	local random = Random.new(seed)
+	local phase = random:NextNumber() * 2 * math.pi
+	pattern = {}
+	for shot = 1, Weapons.RECOIL_PATTERN_LENGTH do
+		local drift = math.sin(phase + shot * 0.35)
+		local wobble = random:NextNumber(-0.5, 0.5)
+		pattern[shot] = weapon.recoil.yaw * (drift + wobble)
+	end
+	recoilPatterns[weapon.id] = pattern
+	return pattern
+end
+
 function Weapons.getGuns()
 	local guns = {}
 	for _, weapon in Weapons.List do

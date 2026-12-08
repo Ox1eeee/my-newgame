@@ -120,6 +120,21 @@ function Utils.getSpread(weapon, bloom, character, crouching, aiming)
 end
 
 -- A random unit direction within coneDegrees (half-angle) of direction, evenly spread over the cone's area.
+-- Bloom right now from { value, lastShot } (it recovers at bloomRecoverRate after bloomRecoverDelay
+-- without firing). Shared so the client's crosshair predicts exactly what the server uses.
+function Utils.getBloom(weapon, bloom, now)
+	if not bloom then
+		return 0
+	end
+	local idle = now - bloom.lastShot - weapon.bloomRecoverDelay
+	return math.max(0, bloom.value - weapon.bloomRecoverRate * math.max(0, idle))
+end
+
+-- The bloom state after firing one shot at `now` with `current` bloom.
+function Utils.addBloom(weapon, current, now)
+	return { value = math.min(weapon.bloomMax, current + weapon.bloomPerShot), lastShot = now }
+end
+
 function Utils.randomDirectionInCone(direction, coneDegrees, random)
 	if coneDegrees <= 0 then
 		return direction.Unit

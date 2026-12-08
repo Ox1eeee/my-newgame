@@ -4,6 +4,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -21,7 +22,9 @@ local pitch = 0 -- degrees
 local recoilPitch = 0 -- degrees, added on top of pitch (phase 5)
 local recoilYaw = 0
 local sensitivity = Config.SENS_DEFAULT
-local fov = Config.FOV_DEFAULT
+local fovValue = Instance.new("NumberValue") -- tweened by setFov
+fovValue.Value = Config.FOV_DEFAULT
+local fovTween = nil
 local crouched = false
 local crouchDrop = 0
 local eyePosition = Vector3.zero
@@ -32,9 +35,12 @@ local function onLookDelta(delta, source)
 		return
 	end
 	local perPixel = if source == "touch" then Config.LOOK_DEGREES_PER_PIXEL_TOUCH else Config.LOOK_DEGREES_PER_PIXEL_PC
-	local degrees = perPixel * sensitivity
+	-- Zoomed in (ADS / scope): scale with the FOV ratio so the crosshair moves over the target at the same rate.
+	local degrees = perPixel * sensitivity * (fovValue.Value / Config.FOV_DEFAULT)
 	yaw -= delta.X * degrees
-	pitch = Utils.clamp(pitch - delta.Y * degrees, -Config.CAMERA_PITCH_LIMIT, Config.CAMERA_PITCH_LIMIT)
+	-- Keep pitch + recoil inside the limit, so no mouse movement is lost to the render clamp.
+	local limit = Config.CAMERA_PITCH_LIMIT
+	pitch = Utils.clamp(pitch - delta.Y * degrees, -limit - recoilPitch, limit - recoilPitch)
 end
 
 local function trackHidden(instance)
@@ -66,7 +72,7 @@ end
 local function update(deltaTime)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = fov
+	camera.FieldOfView = fovValue.Value
 	if GuiService.MenuIsOpen then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
@@ -104,7 +110,7 @@ end
 
 -- Recoil (phase 5): adds a kick in degrees on top of the player's aim.
 function CameraController.addRecoil(pitchDegrees, yawDegrees)
-	recoilPitch += pitchDegrees
+	recoilPitch = math.min(recoilPitch + pitchDegrees, Config.CAMERA_PITCH_LIMIT - pitch)
 	recoilYaw += yawDegrees
 end
 
@@ -117,12 +123,26 @@ function CameraController.setRecoil(pitchDegrees, yawDegrees)
 	recoilPitch, recoilYaw = pitchDegrees, yawDegrees
 end
 
-function CameraController.setFov(newFov)
-	fov = newFov
+-- Tweens the FOV to newFov over `duration` seconds (instant when duration is nil or 0).
+function CameraController.setFov(newFov, duration)
+	if fovTween then
+		fovTween:Cancel()
+		fovTween = nil
+	end
+	if not duration or duration <= 0 then
+		fovValue.Value = newFov
+		return
+	end
+	fovTween = TweenService:Create(fovValue, TweenInfo.new(duration, Enum.EasingStyle.Quad), { Value = newFov })
+	fovTween:Play()
 end
 
-function CameraController.resetFov()
-	fov = Config.FOV_DEFAULT
+function CameraController.resetFov(duration)
+	CameraController.setFov(Config.FOV_DEFAULT, duration)
+end
+
+function CameraController.getFov()
+	return fovValue.Value
 end
 
 function CameraController.setSensitivity(value)
