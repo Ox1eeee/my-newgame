@@ -1,5 +1,154 @@
--- CameraController: First-person camera: mouse/touch look, sensitivity, field of view, crouch drop, recoil kick and recovery.
--- Locks the mouse during play and releases it for menus.
+-- CameraController: First-person Scriptable camera at the Head (minus the smooth crouch drop), mouse look,
+-- sensitivity, FOV and recoil offsets. Also turns the character to the camera yaw and hides the local body.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Utils = require(Shared:WaitForChild("Utils"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+
 local CameraController = {}
+
+local RENDER_STEP_NAME = "STRIKECamera"
+
+local player = Players.LocalPlayer
+local yaw = 0 -- degrees
+local pitch = 0 -- degrees
+local recoilPitch = 0 -- degrees, added on top of pitch (phase 5)
+local recoilYaw = 0
+local sensitivity = Config.SENS_DEFAULT
+local fov = Config.FOV_DEFAULT
+local crouched = false
+local crouchDrop = 0
+local eyePosition = Vector3.zero
+local hiddenParts = {}
+
+local function onLookDelta(delta, source)
+	if GuiService.MenuIsOpen then
+		return
+	end
+	local perPixel = if source == "touch" then Config.LOOK_DEGREES_PER_PIXEL_TOUCH else Config.LOOK_DEGREES_PER_PIXEL_PC
+	local degrees = perPixel * sensitivity
+	yaw -= delta.X * degrees
+	pitch = Utils.clamp(pitch - delta.Y * degrees, -Config.CAMERA_PITCH_LIMIT, Config.CAMERA_PITCH_LIMIT)
+end
+
+local function trackHidden(instance)
+	if instance:IsA("BasePart") or instance:IsA("Decal") then
+		hiddenParts[instance] = true
+	end
+end
+
+local function onCharacterAdded(character)
+	table.clear(hiddenParts)
+	for _, descendant in character:GetDescendants() do
+		trackHidden(descendant)
+	end
+	character.DescendantAdded:Connect(trackHidden)
+	character.DescendantRemoving:Connect(function(instance)
+		hiddenParts[instance] = nil
+	end)
+
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root then
+		local _, rootYaw = root.CFrame:ToOrientation()
+		yaw = math.deg(rootYaw)
+	end
+	pitch = 0
+	recoilPitch, recoilYaw = 0, 0
+	crouched, crouchDrop = false, 0
+end
+
+local function update(deltaTime)
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = fov
+	if GuiService.MenuIsOpen then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
+	else
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = false
+	end
+
+	local target = if crouched then Config.CROUCH_CAMERA_DROP else 0
+	crouchDrop = Utils.lerp(crouchDrop, target, math.min(1, deltaTime * Config.CROUCH_TRANSITION_SPEED))
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local head = character and character:FindFirstChild("Head")
+	local alive = humanoid and humanoid.Health > 0
+
+	if root and alive then
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, math.rad(yaw), 0)
+	end
+	if head then
+		eyePosition = head.Position - Vector3.new(0, crouchDrop, 0)
+	end
+
+	local lookPitch = Utils.clamp(pitch + recoilPitch, -Config.CAMERA_PITCH_LIMIT, Config.CAMERA_PITCH_LIMIT)
+	camera.CFrame = CFrame.new(eyePosition)
+		* CFrame.Angles(0, math.rad(yaw + recoilYaw), 0)
+		* CFrame.Angles(math.rad(lookPitch), 0, 0)
+
+	-- Re-applied every frame because Roblox's own camera scripts may reset it.
+	for part in hiddenParts do
+		part.LocalTransparencyModifier = 1
+	end
+end
+
+-- Recoil (phase 5): adds a kick in degrees on top of the player's aim.
+function CameraController.addRecoil(pitchDegrees, yawDegrees)
+	recoilPitch += pitchDegrees
+	recoilYaw += yawDegrees
+end
+
+-- Current recoil offset in degrees, and a setter used when the camera recovers.
+function CameraController.getRecoil()
+	return recoilPitch, recoilYaw
+end
+
+function CameraController.setRecoil(pitchDegrees, yawDegrees)
+	recoilPitch, recoilYaw = pitchDegrees, yawDegrees
+end
+
+function CameraController.setFov(newFov)
+	fov = newFov
+end
+
+function CameraController.resetFov()
+	fov = Config.FOV_DEFAULT
+end
+
+function CameraController.setSensitivity(value)
+	sensitivity = Utils.clamp(value, Config.SENS_MIN, Config.SENS_MAX)
+end
+
+function CameraController.getSensitivity()
+	return sensitivity
+end
+
+function CameraController.setCrouched(value)
+	crouched = value
+end
+
+-- The camera's current CFrame (where shots come from in later phases).
+function CameraController.getLookCFrame()
+	return workspace.CurrentCamera.CFrame
+end
+
+function CameraController.Start()
+	InputController.LookDelta:Connect(onLookDelta)
+	player.CharacterAdded:Connect(onCharacterAdded)
+	if player.Character then
+		task.spawn(onCharacterAdded, player.Character)
+	end
+	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, update)
+end
 
 return CameraController
