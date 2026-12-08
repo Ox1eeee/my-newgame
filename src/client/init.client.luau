@@ -11,6 +11,7 @@ require(Shared:WaitForChild("Utils"))
 local MODULE_ORDER = {
 	"InputController",
 	"CameraController",
+	"MovementController",
 	"ViewModel",
 	"WeaponController",
 	"MobileControls",

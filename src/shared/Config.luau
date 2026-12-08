@@ -37,6 +37,8 @@ Config.JUMP_HEIGHT = 4.5
 Config.FOV_DEFAULT = 80
 Config.EQUIP_TIME = 0.35
 Config.CROUCH_CAMERA_DROP = 1.2
+Config.CROUCH_TRANSITION_SPEED = 12 -- how fast the camera eases into / out of the crouch drop (per second)
+Config.CAMERA_PITCH_LIMIT = 80 -- degrees up and down
 
 -- Sensitivity. Look degrees per pixel = LOOK_DEGREES_PER_PIXEL_* x sens.
 Config.SENS_DEFAULT = 1.0

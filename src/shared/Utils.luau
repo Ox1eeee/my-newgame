@@ -1,4 +1,4 @@
--- Utils: small shared helpers (clamp, lerp, hit-zone lookup for R15 part names, horizontal speed).
+-- Utils: small shared helpers (clamp, lerp, hit-zone lookup for R15 part names, horizontal speed, signals).
 -- Used by both server and client; holds no state and no tuning numbers.
 local Utils = {}
 
@@ -44,6 +44,26 @@ function Utils.getHorizontalSpeed(character)
 	end
 	local velocity = root.AssemblyLinearVelocity
 	return Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+end
+
+-- A minimal signal: signal:Connect(fn) returns { Disconnect = fn }; signal:Fire(...) calls every handler.
+function Utils.createSignal()
+	local handlers = {}
+	local signal = {}
+	function signal:Connect(handler)
+		handlers[handler] = true
+		return {
+			Disconnect = function()
+				handlers[handler] = nil
+			end,
+		}
+	end
+	function signal:Fire(...)
+		for handler in handlers do
+			handler(...)
+		end
+	end
+	return signal
 end
 
 return Utils
