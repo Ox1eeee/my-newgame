@@ -14,6 +14,17 @@ Config.DEBUG_KEY_TOGGLE_LOBBY_ARENA = Enum.KeyCode.F9
 -- Server
 Config.MAX_PLAYERS = 10
 
+-- Weapons (server checks and lobby). Weapon stats themselves live in Weapons.luau.
+Config.LOBBY_LOADOUT = { primary = "AssaultRifle", sidearm = "Pistol", knife = "Knife" } -- infinite ammo in the lobby
+Config.FIRE_ORIGIN_MAX_DISTANCE = 6 -- studs between the claimed shot origin and the shooter's Head
+Config.FIRE_INTERVAL_TOLERANCE = 0.9 -- shots may arrive this fraction of (1 / rof) apart, for network jitter
+Config.DIRECTION_UNIT_TOLERANCE = 0.01 -- how far the direction's length may be from 1
+Config.TRACER_DURATION = 0.06 -- seconds a bullet tracer stays visible
+
+-- Range dummies
+Config.DUMMY_HEALTH = 100
+Config.DUMMY_RESPAWN = 3
+
 -- Spawning
 Config.LOBBY_RESPAWN_DELAY = 3 -- seconds after dying (outside a match) before respawning in the lobby
 Config.SPAWN_ROOT_HEIGHT = 3 -- HumanoidRootPart height above the floor when a character is placed

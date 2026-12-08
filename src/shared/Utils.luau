@@ -1,5 +1,9 @@
 -- Utils: small shared helpers (clamp, lerp, hit-zone lookup for R15 part names, horizontal speed, signals).
--- Used by both server and client; holds no state and no tuning numbers.
+-- Used by both server and client; holds no state and no tuning numbers (those come from Config).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
 local Utils = {}
 
 local HIT_ZONE_BY_PART = {
@@ -64,6 +68,87 @@ function Utils.createSignal()
 		end
 	end
 	return signal
+end
+
+-- Hit zone for any part that was hit: dummy parts use their HitZone attribute ("Head" | "Body" | "Limb"),
+-- accessories count as body, R15 parts use getHitZone, anything else on a character counts as body.
+function Utils.getHitZoneFromPart(part)
+	local attribute = part:GetAttribute("HitZone")
+	if type(attribute) == "string" then
+		return string.lower(attribute)
+	end
+	if part:FindFirstAncestorOfClass("Accessory") then
+		return "body"
+	end
+	return Utils.getHitZone(part.Name) or "body"
+end
+
+function Utils.isFiniteNumber(value)
+	return type(value) == "number" and value == value and math.abs(value) ~= math.huge
+end
+
+function Utils.isFiniteVector3(value)
+	return typeof(value) == "Vector3"
+		and Utils.isFiniteNumber(value.X)
+		and Utils.isFiniteNumber(value.Y)
+		and Utils.isFiniteNumber(value.Z)
+end
+
+-- Current spread cone (degrees, half-angle) for a weapon:
+-- (spread + bloom) x stance multiplier (airborne > moving > crouch > stand) x ADS multiplier.
+-- Scoped weapons (scopedSpread) use scopedSpread while aiming, plus the unscoped spread scaled by
+-- how much the stance multiplier is above STAND (so moving / airborne still hurt accuracy).
+function Utils.getSpread(weapon, bloom, character, crouching, aiming)
+	local multipliers = Config.SpreadMultipliers
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local stance
+	if humanoid and humanoid.FloorMaterial == Enum.Material.Air then
+		stance = multipliers.AIRBORNE
+	elseif Utils.getHorizontalSpeed(character) > Config.MOVING_SPEED_THRESHOLD then
+		stance = multipliers.MOVING
+	elseif crouching then
+		stance = multipliers.CROUCH
+	else
+		stance = multipliers.STAND
+	end
+	if aiming and weapon.scopedSpread ~= nil then
+		local penalty = math.max(0, stance - multipliers.STAND) * weapon.spread
+		return weapon.scopedSpread + bloom + penalty
+	end
+	local adsMultiplier = if aiming then (weapon.adsSpreadMult or multipliers.ADS) else 1
+	return (weapon.spread + bloom) * stance * adsMultiplier
+end
+
+-- A random unit direction within coneDegrees (half-angle) of direction, evenly spread over the cone's area.
+function Utils.randomDirectionInCone(direction, coneDegrees, random)
+	if coneDegrees <= 0 then
+		return direction.Unit
+	end
+	local angle = math.rad(coneDegrees) * math.sqrt(random:NextNumber())
+	local roll = random:NextNumber() * 2 * math.pi
+	local frame = CFrame.lookAt(Vector3.zero, direction)
+	return (frame * CFrame.Angles(0, 0, roll) * CFrame.Angles(angle, 0, 0)).LookVector
+end
+
+-- Allows at most maxPerSecond calls per key in each one-second window.
+-- limiter:allow(key) -> boolean, limiter:clear(key) when the key (player) goes away.
+function Utils.createRateLimiter(maxPerSecond)
+	local windows = {}
+	local limiter = {}
+	function limiter:allow(key)
+		local now = os.clock()
+		local window = windows[key]
+		if not window or now - window.start >= 1 then
+			window = { start = now, count = 0 }
+			windows[key] = window
+		end
+		window.count += 1
+		return window.count <= maxPerSecond
+	end
+	function limiter:clear(key)
+		windows[key] = nil
+	end
+	return limiter
 end
 
 return Utils

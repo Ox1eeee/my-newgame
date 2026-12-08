@@ -18,6 +18,7 @@ Remotes.CLIENT_TO_SERVER = {
 	"LoadoutRequest", -- (primary, sidearm)
 	"QueueRequest", -- (modeId or nil)
 	"DebugTeleport", -- TESTING_MODE only: F9 toggles lobby <-> arena center
+	"DebugCycleWeapon", -- TESTING_MODE only: F5 puts the next weapon in the primary slot
 }
 
 -- Server -> client updates.
