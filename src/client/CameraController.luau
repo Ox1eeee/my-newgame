@@ -28,6 +28,9 @@ local eyePosition = Vector3.zero
 local hiddenParts = {}
 
 local function onLookDelta(delta, source)
+	if GuiService.MenuIsOpen then
+		return
+	end
 	local perPixel = if source == "touch" then Config.LOOK_DEGREES_PER_PIXEL_TOUCH else Config.LOOK_DEGREES_PER_PIXEL_PC
 	local degrees = perPixel * sensitivity
 	yaw -= delta.X * degrees
