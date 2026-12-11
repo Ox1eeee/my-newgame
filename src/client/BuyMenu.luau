@@ -25,7 +25,7 @@ local PRICE_TOO_HIGH = Color3.fromRGB(220, 90, 80)
 local OWNED_COLOR = Color3.fromRGB(90, 200, 110)
 local CLOSE_COLOR = Color3.fromRGB(205, 55, 45)
 local MIN_TEXT = 9
-local ITEM_HEIGHT = 0.16 -- of a column (0.68 of the screen): about 11% of the screen height
+local ITEM_HEIGHT = 0.17 -- of a column (0.68 of the screen): about 11.5% of the screen height
 local ARMOR_NAMES = { LIGHT = "Light Armor", HEAVY = "Heavy Armor" }
 
 local player = Players.LocalPlayer
@@ -112,7 +112,7 @@ local function addItem(column, index, id, name, price, stats, isOwned)
 	button.Name = id
 	button.Text = ""
 	button.BackgroundColor3 = ITEM
-	button.Size = UDim2.new(1, 0, ITEM_HEIGHT, -6)
+	button.Size = UDim2.new(1, 0, ITEM_HEIGHT, -4)
 	button.Position = UDim2.fromScale(0, 0.09 + (index - 1) * ITEM_HEIGHT)
 	corner(button, 0.15)
 	local stroke = Instance.new("UIStroke")
