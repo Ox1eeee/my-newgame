@@ -52,6 +52,36 @@ function DamageService.getBotModels(team)
 	return models
 end
 
+-- Deathmatch spawn protection: invulnerable for `duration` seconds with a visible ForceField, ended early by firing.
+function DamageService.protect(player, duration)
+	local state = PlayerState.get(player)
+	local character = player.Character
+	if not state or not character then
+		return
+	end
+	state.protectedUntil = os.clock() + duration
+	local shield = Instance.new("ForceField")
+	shield.Name = "SpawnShield"
+	shield.Visible = true
+	shield.Parent = character
+	task.delay(duration, function()
+		if shield.Parent then
+			shield:Destroy()
+		end
+	end)
+end
+
+function DamageService.endProtection(player)
+	local state = PlayerState.get(player)
+	if state and state.protectedUntil > 0 then
+		state.protectedUntil = 0
+		local shield = player.Character and player.Character:FindFirstChild("SpawnShield")
+		if shield then
+			shield:Destroy()
+		end
+	end
+end
+
 -- Can this player shoot at all right now? Lobby: yes (range). Match: only while player damage is on.
 function DamageService.canShoot(player)
 	local state = PlayerState.get(player)
@@ -85,7 +115,7 @@ function DamageService.canDamage(attacker, target)
 	if attackerState.team ~= nil and attackerState.team == victimState.team then
 		return false -- no friendly fire
 	end
-	return true
+	return os.clock() >= victimState.protectedUntil
 end
 
 local function damageFromRecent(entries, now)

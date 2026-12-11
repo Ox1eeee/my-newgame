@@ -1,6 +1,6 @@
 -- MatchService: Runs one match at a time: assigns teams, starts the mode's rules, and returns everyone to the lobby.
 -- Owns the overall match state (Lobby -> MatchIntro -> Playing -> MatchEnd -> Lobby) that the other services check.
--- Team modes play their rounds through RoundService during Playing.
+-- Team modes play their rounds through RoundService during Playing; Deathmatch plays through DeathmatchService.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,6 +14,7 @@ local SpawnService = require(script.Parent:WaitForChild("SpawnService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
 local TestBots = require(script.Parent:WaitForChild("TestBots"))
 local RoundService = require(script.Parent:WaitForChild("RoundService"))
+local DeathmatchService = require(script.Parent:WaitForChild("DeathmatchService"))
 
 local MatchService = {}
 
@@ -142,10 +143,20 @@ local function sendScore()
 	MatchService.sendScoreboard(scoreHeader(), scoreEntries())
 end
 
--- MatchResult: the final scoreboard plus the winner ("Blue" / "Orange", or nil) and how long it shows.
+-- MatchResult: the final scoreboard plus the winner ("Blue" / "Orange", the DM winner's name, or nil) and how long
+-- it shows. Deathmatch adds the top 3 as podium = { { name, kills } }.
 local function sendResult(winner)
 	local header = scoreHeader()
 	header.winner = winner
+	if match.mode.freeForAll then
+		header.podium = {}
+		for place, entry in DeathmatchService.ranking(match) do
+			if place > 3 then
+				break
+			end
+			table.insert(header.podium, { name = entry.name, kills = entry.kills })
+		end
+	end
 	header.duration = Config.MATCH_END
 	MatchService.sendScoreboard(header, scoreEntries(), "MatchResult")
 end
@@ -227,13 +238,17 @@ local function prepare(player, team, index)
 	playerState.kills, playerState.deaths, playerState.assists = 0, 0, 0
 	playerState.damageDealtThisRound = 0
 	playerState.recentDamagers = {}
-	playerState.loadout = table.clone(Config.MATCH_LOADOUT)
 	playerState.infiniteAmmo = false
-	for _, weaponId in playerState.loadout do
-		PlayerState.fillAmmo(player, weaponId)
-	end
 	PlayerState.set(player, "credits", Config.STARTING_CREDITS)
-	PlayerState.setArmor(player, 0)
+	if team then
+		playerState.loadout = table.clone(Config.MATCH_LOADOUT)
+		for _, weaponId in playerState.loadout do
+			PlayerState.fillAmmo(player, weaponId)
+		end
+		PlayerState.setArmor(player, 0)
+	else
+		DeathmatchService.applyLoadout(player) -- the last Deathmatch choice, or the default
+	end
 	player:SetAttribute(TEAM_ATTRIBUTE, team)
 	player:SetAttribute(IN_MATCH_ATTRIBUTE, true)
 	match.spawnIndex[player] = index
@@ -285,11 +300,11 @@ local function run()
 	if not shouldEnd() then
 		setState("Playing")
 		if match.mode.freeForAll then
-			-- Deathmatch placeholder until its own phase. Damage is on so test bots can be shot.
-			ArenaService.setBarriers(true)
-			DamageService.setPlayerDamageEnabled(true)
-			sendRound("Playing", Config.MATCH_PLACEHOLDER_TIME)
-			waitPhase(Config.MATCH_PLACEHOLDER_TIME, shouldEnd)
+			winner = DeathmatchService.run(match, {
+				sendRound = sendRound,
+				sendScore = sendScore,
+				shouldEnd = shouldEnd,
+			})
 		else
 			winner = RoundService.run(match, {
 				sendRound = sendRound,
@@ -384,8 +399,8 @@ function MatchService.Start()
 	SpawnService.setMatchRespawnHandler(function(player)
 		if match and table.find(match.players, player) then
 			-- Team modes: one life per round; RoundService respawns everyone at the next Setup.
-			if match.mode.freeForAll then
-				spawnPlayer(player)
+			if match.mode.freeForAll and state ~= "MatchEnd" then
+				DeathmatchService.respawn(match, player)
 			end
 		else
 			SpawnService.spawnInLobby(player)

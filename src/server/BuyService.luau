@@ -1,5 +1,5 @@
 -- BuyService: Validates buy requests during the buy phase and charges credits for weapons and armor.
--- Also handles the free Deathmatch loadout requests (later phase).
+-- Also handles the free Deathmatch loadout requests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
@@ -12,6 +12,8 @@ local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local WeaponService = require(script.Parent:WaitForChild("WeaponService"))
 local RoundService = require(script.Parent:WaitForChild("RoundService"))
+local MatchService = require(script.Parent:WaitForChild("MatchService"))
+local DeathmatchService = require(script.Parent:WaitForChild("DeathmatchService"))
 
 local BuyService = {}
 
@@ -59,8 +61,28 @@ local function onBuyRequest(player, itemId)
 	WeaponService.giveWeapon(player, itemId)
 end
 
+-- LoadoutRequest(primary, sidearm): the free Deathmatch loadout for the next spawn. During the match intro (no damage
+-- yet) it is given right away so the first life can use it too.
+local function onLoadoutRequest(player, primaryId, sidearmId)
+	local state = PlayerState.get(player)
+	if not limiter:allow(player) or not state or type(primaryId) ~= "string" or type(sidearmId) ~= "string" then
+		return
+	end
+	local primary, sidearm = Weapons.get(primaryId), Weapons.get(sidearmId)
+	if not primary or primary.slot ~= Weapons.SLOT_PRIMARY or not sidearm or sidearm.slot ~= Weapons.SLOT_SIDEARM then
+		return
+	end
+	state.dmChoice = { primary = primaryId, sidearm = sidearmId }
+	if state.inMatch and state.team == nil and state.alive and MatchService.getState() == "MatchIntro" then
+		DeathmatchService.applyLoadout(player)
+		WeaponService.giveWeapon(player, sidearmId)
+		WeaponService.giveWeapon(player, primaryId) -- equipped last
+	end
+end
+
 function BuyService.Start()
 	Remotes.get("BuyRequest").OnServerEvent:Connect(onBuyRequest)
+	Remotes.get("LoadoutRequest").OnServerEvent:Connect(onLoadoutRequest)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:clear(player)
 	end)

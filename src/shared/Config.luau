@@ -147,8 +147,6 @@ Config.MOVING_SPEED_THRESHOLD = 3 -- studs/s of horizontal speed above which a p
 Config.MATCH_LOADOUT = { sidearm = "Pistol", knife = "Knife" } -- no primary until the buy menu exists
 Config.QUEUE_CHECK_INTERVAL = 0.25 -- seconds between queue pad checks
 Config.QUEUE_PAD_HEIGHT = 6 -- studs above a pad's top that still count as standing on it
-Config.MATCH_PLACEHOLDER_TIME = 30 -- Deathmatch placeholder: how long Playing lasts until Deathmatch exists
-Config.MATCH_RESPAWN_DELAY = 3 -- Deathmatch placeholder: seconds before a dead player respawns at a DM spawn
 
 -- Timers (seconds)
 Config.QUEUE_COUNTDOWN = 10
@@ -169,6 +167,8 @@ Config.DM_RESPAWN = 2
 Config.DM_SPAWN_PROTECTION = 2
 Config.DM_MIN_PLAYERS = 4
 Config.DM_MAX_PLAYERS = 10
+Config.DM_DEFAULT_LOADOUT = { primary = "AssaultRifle", sidearm = "Pistol" } -- until the player picks one
+Config.DM_SAFE_SPAWN_CHOICES = 3 -- respawn picks randomly among this many spawns farthest from living enemies
 
 -- Economy
 Config.STARTING_CREDITS = 800
