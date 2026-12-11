@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
 
 local QueueUI = {}
 
@@ -16,7 +17,7 @@ local LEAVE_COLOR = Color3.fromRGB(205, 55, 45)
 local MIN_TEXT = 10
 
 local player = Players.LocalPlayer
-local panel, title, status = nil, nil, nil
+local panel, title, status, leaveButton = nil, nil, nil, nil
 
 local function corner(parent, radius)
 	local c = Instance.new("UICorner")
@@ -80,6 +81,7 @@ local function build()
 	leave.Activated:Connect(function()
 		Remotes.get("QueueRequest"):FireServer(nil)
 	end)
+	leaveButton = leave
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
@@ -95,8 +97,19 @@ local function onQueueUpdate(data)
 		else "Waiting for players"
 end
 
+local function updateLeaveText(touchMode)
+	leaveButton.Text = if touchMode then "LEAVE" else "LEAVE (L)"
+end
+
 function QueueUI.Start()
 	build()
+	updateLeaveText(InputController.isTouchMode())
+	InputController.TouchModeChanged:Connect(updateLeaveText)
+	InputController.LeaveQueuePressed:Connect(function()
+		if panel.Visible then
+			Remotes.get("QueueRequest"):FireServer(nil)
+		end
+	end)
 	Remotes.get("QueueUpdate").OnClientEvent:Connect(onQueueUpdate)
 end
 

@@ -26,6 +26,7 @@ InputController.SwapLast = Utils.createSignal()
 InputController.BuyToggle = Utils.createSignal()
 InputController.ScoreboardHold = Utils.createSignal() -- (held: boolean)
 InputController.SettingsToggle = Utils.createSignal()
+InputController.LeaveQueuePressed = Utils.createSignal() -- PC: the mouse is locked, so Leave queue has a key
 InputController.TouchModeChanged = Utils.createSignal() -- (touchMode: boolean) after the touch buttons are bound / unbound
 InputController.DebugCycleWeapons = Utils.createSignal() -- TESTING_MODE only
 
@@ -38,6 +39,7 @@ local KEY_SWAP_LAST = Enum.KeyCode.Q
 local KEY_BUY = Enum.KeyCode.B
 local KEY_SCOREBOARD = Enum.KeyCode.Tab
 local KEY_SETTINGS = Enum.KeyCode.M
+local KEY_LEAVE_QUEUE = Enum.KeyCode.L
 
 -- Touch buttons. MobileControls builds and positions them; InputController reads their touches
 -- (see attachTouchButton).
@@ -180,6 +182,8 @@ local function onInputBegan(input, gameProcessed)
 		InputController.ScoreboardHold:Fire(true)
 	elseif key == KEY_SETTINGS then
 		InputController.SettingsToggle:Fire()
+	elseif key == KEY_LEAVE_QUEUE then
+		InputController.LeaveQueuePressed:Fire()
 	end
 end
 
