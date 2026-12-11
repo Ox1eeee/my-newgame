@@ -16,6 +16,7 @@ local SpawnService = {}
 SpawnService.PLAYER_GROUP = "Players"
 
 local lastDebugTeleport = {}
+local matchRespawn = nil -- set by MatchService: matchRespawn(player) puts a match player back at their spawn
 
 local function setCollisionGroup(instance)
 	if instance:IsA("BasePart") then
@@ -30,6 +31,11 @@ local function onCharacterAdded(player, character)
 	character.DescendantAdded:Connect(setCollisionGroup)
 
 	local humanoid = character:WaitForChild("Humanoid")
+	local state = PlayerState.get(player)
+	-- In a match Roblox's name tags are off; teammates get a nameplate from the client (HudController).
+	humanoid.DisplayDistanceType = if state and state.inMatch
+		then Enum.HumanoidDisplayDistanceType.None
+		else Enum.HumanoidDisplayDistanceType.Viewer
 	humanoid.WalkSpeed = Config.WALK_SPEED
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = Config.JUMP_HEIGHT
@@ -38,8 +44,16 @@ local function onCharacterAdded(player, character)
 	end)
 	PlayerState.sendState(player)
 	humanoid.Died:Connect(function()
-		task.delay(Config.LOBBY_RESPAWN_DELAY, function()
-			if player.Parent == Players and player.Character == character then
+		local diedState = PlayerState.get(player)
+		local inMatch = diedState ~= nil and diedState.inMatch and matchRespawn ~= nil
+		task.delay(if inMatch then Config.MATCH_RESPAWN_DELAY else Config.LOBBY_RESPAWN_DELAY, function()
+			if player.Parent ~= Players or player.Character ~= character then
+				return
+			end
+			local nowState = PlayerState.get(player)
+			if nowState and nowState.inMatch and matchRespawn then
+				matchRespawn(player)
+			else
 				SpawnService.spawnInLobby(player)
 			end
 		end)
@@ -77,6 +91,11 @@ function SpawnService.spawnAtDMSpawn(player, index)
 	end
 	loadAt(player, cframe)
 	return true
+end
+
+-- MatchService registers how dead match players respawn (Phase 8 placeholder until rounds exist).
+function SpawnService.setMatchRespawnHandler(handler)
+	matchRespawn = handler
 end
 
 -- TESTING_MODE only: move the current character between the lobby and the arena center.

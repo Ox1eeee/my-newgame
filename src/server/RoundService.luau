@@ -1,6 +1,7 @@
 -- RoundService: Runs the round loop for team modes: Setup, BuyPhase, Live, RoundEnd and MatchEnd.
 -- Decides round winners (including the tiebreak) and pays round income. For now (TESTING_MODE only) it plays fake
 -- rounds that drive RoundUpdate and ScoreUpdate so the HUD and scoreboard can be checked before rounds exist.
+-- The fake data pauses while a real match (MatchService) is running.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
+local MatchService = require(script.Parent:WaitForChild("MatchService"))
 
 local RoundService = {}
 
@@ -52,43 +54,29 @@ local function realEntries(teamMode)
 	return entries
 end
 
--- Sends each player the scoreboard. Credits are only included for the viewer's teammates (and themself).
 local function sendScore(data, bots)
+	if MatchService.isRunning() then
+		return -- the real match owns the HUD
+	end
 	local entries = realEntries(data.mode == "team")
 	for _, bot in bots do
 		table.insert(entries, bot)
 	end
-	for _, viewer in entries do
-		if viewer.player and viewer.player.Parent == Players then
-			local rows = {}
-			for _, entry in entries do
-				local teammate = data.mode == "team" and entry.team == viewer.team
-				table.insert(rows, {
-					name = entry.name,
-					team = entry.team,
-					kills = entry.kills,
-					deaths = entry.deaths,
-					assists = entry.assists,
-					credits = if teammate or entry == viewer then entry.credits else nil,
-					isYou = entry == viewer,
-				})
-			end
-			Remotes.get("ScoreUpdate"):FireClient(viewer.player, {
-				mode = data.mode,
-				blue = data.blue,
-				orange = data.orange,
-				blueAlive = data.alive.Blue,
-				orangeAlive = data.alive.Orange,
-				teamSize = Config.TEST_HUD_TEAM_SIZE,
-				killTarget = Config.DM_KILL_TARGET,
-				you = viewer.team,
-				players = rows,
-			})
-		end
-	end
+	MatchService.sendScoreboard({
+		mode = data.mode,
+		blue = data.blue,
+		orange = data.orange,
+		blueAlive = data.alive.Blue,
+		orangeAlive = data.alive.Orange,
+		teamSize = Config.TEST_HUD_TEAM_SIZE,
+		killTarget = Config.DM_KILL_TARGET,
+	}, entries)
 end
 
 local function sendRound(data, phase, duration, winner)
+	if MatchService.isRunning() then
+		return
+	end
 	Remotes.get("RoundUpdate"):FireAllClients({
 		mode = data.mode,
 		phase = phase,

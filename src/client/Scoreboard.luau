@@ -170,6 +170,14 @@ function Scoreboard.Start()
 		shown = held
 		render()
 	end)
+	Remotes.get("RoundUpdate").OnClientEvent:Connect(function(round)
+		if round.phase == "Lobby" then
+			data = nil -- back in the lobby: the last match's board is gone
+			if shown then
+				render()
+			end
+		end
+	end)
 	Remotes.get("ScoreUpdate").OnClientEvent:Connect(function(newData)
 		data = newData
 		if shown then

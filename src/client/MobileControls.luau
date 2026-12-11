@@ -117,13 +117,25 @@ local function isEnemyModel(model)
 	if model.Parent and model.Parent.Name == "RangeDummies" then
 		return true
 	end
+	if model.Parent and model.Parent.Name == "TestBots" then
+		local mine = player:GetAttribute("Team")
+		return (model:GetAttribute("Health") or 0) > 0 and (mine == nil or mine ~= model:GetAttribute("Team"))
+	end
 	local other = Players:GetPlayerFromCharacter(model)
 	if not other or other == player then
 		return false
 	end
-	-- Team ids come from the match phases; without them (lobby) players are never auto-fire targets.
+	-- Only players in the match are targets (never in the lobby): any of them in Deathmatch (no teams),
+	-- otherwise only the other team.
+	if not player:GetAttribute("InMatch") or not other:GetAttribute("InMatch") then
+		return false
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return false -- a body waiting to respawn
+	end
 	local mine, theirs = player:GetAttribute("Team"), other:GetAttribute("Team")
-	return mine ~= nil and theirs ~= nil and mine ~= theirs
+	return mine == nil or mine ~= theirs
 end
 
 local function updateAutoFire()

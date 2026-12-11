@@ -159,6 +159,9 @@ local function buildRaycastParams(player)
 				table.insert(exclude, other.Character)
 			end
 		end
+		for _, model in DamageService.getBotModels(state.team) do
+			table.insert(exclude, model)
+		end
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -174,6 +177,10 @@ local function resolveTarget(part)
 	end
 	if DamageService.isDummy(model) then
 		return { kind = "dummy", model = model, root = model.PrimaryPart, name = model.Name }
+	end
+	local bot = DamageService.getBot(model)
+	if bot then
+		return { kind = "bot", model = model, bot = bot, root = model.PrimaryPart, name = bot.name }
 	end
 	local victim = Players:GetPlayerFromCharacter(model)
 	if victim then

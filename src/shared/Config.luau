@@ -148,6 +148,13 @@ Config.SpreadMultipliers = {
 }
 Config.MOVING_SPEED_THRESHOLD = 3 -- studs/s of horizontal speed above which a player counts as MOVING
 
+-- Queue and match flow
+Config.MATCH_LOADOUT = { sidearm = "Pistol", knife = "Knife" } -- no primary until the buy menu exists
+Config.QUEUE_CHECK_INTERVAL = 0.25 -- seconds between queue pad checks
+Config.QUEUE_PAD_HEIGHT = 6 -- studs above a pad's top that still count as standing on it
+Config.MATCH_PLACEHOLDER_TIME = 30 -- Phase 8 placeholder: how long Playing lasts until rounds exist
+Config.MATCH_RESPAWN_DELAY = 3 -- Phase 8 placeholder: seconds before a dead player respawns at their match spawn
+
 -- Timers (seconds)
 Config.QUEUE_COUNTDOWN = 10
 Config.MATCH_INTRO = 5
