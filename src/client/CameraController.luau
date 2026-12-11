@@ -32,6 +32,8 @@ local crouched = false
 local crouchDrop = 0
 local eyePosition = Vector3.zero
 local hiddenParts = {}
+local spectateModel = nil -- a teammate's character or test bot to watch in first person (SpectateController)
+local spectateParts = {}
 
 local function onLookDelta(delta, source)
 	if GuiService.MenuIsOpen or cursorFree then
@@ -100,15 +102,42 @@ local function update(deltaTime)
 		eyePosition = head.Position - Vector3.new(0, crouchDrop, 0)
 	end
 
-	local lookPitch = Utils.clamp(pitch + recoilPitch, -Config.CAMERA_PITCH_LIMIT, Config.CAMERA_PITCH_LIMIT)
-	camera.CFrame = CFrame.new(eyePosition)
-		* CFrame.Angles(0, math.rad(yaw + recoilYaw), 0)
-		* CFrame.Angles(math.rad(lookPitch), 0, 0)
+	local spectateHead = spectateModel and spectateModel.Parent and spectateModel:FindFirstChild("Head")
+	local spectateRoot = spectateModel
+		and (spectateModel:FindFirstChild("HumanoidRootPart") or spectateModel.PrimaryPart)
+	if spectateHead and spectateRoot then
+		-- First person from the watched player's head, facing where their body faces.
+		local look = spectateRoot.CFrame.LookVector
+		camera.CFrame = CFrame.lookAt(spectateHead.Position, spectateHead.Position + Vector3.new(look.X, 0, look.Z))
+		for _, part in spectateModel:GetDescendants() do
+			if part:IsA("BasePart") or part:IsA("Decal") then
+				part.LocalTransparencyModifier = 1
+				spectateParts[part] = true
+			end
+		end
+	else
+		local lookPitch = Utils.clamp(pitch + recoilPitch, -Config.CAMERA_PITCH_LIMIT, Config.CAMERA_PITCH_LIMIT)
+		camera.CFrame = CFrame.new(eyePosition)
+			* CFrame.Angles(0, math.rad(yaw + recoilYaw), 0)
+			* CFrame.Angles(math.rad(lookPitch), 0, 0)
+	end
 
 	-- Re-applied every frame because Roblox's own camera scripts may reset it.
 	for part in hiddenParts do
 		part.LocalTransparencyModifier = 1
 	end
+end
+
+-- Watches another character (or test bot) in first person; nil returns to the local player's own view.
+function CameraController.setSpectateTarget(model)
+	if model == spectateModel then
+		return
+	end
+	for part in spectateParts do
+		part.LocalTransparencyModifier = 0
+	end
+	table.clear(spectateParts)
+	spectateModel = model
 end
 
 -- Recoil (phase 5): adds a kick in degrees on top of the player's aim.
