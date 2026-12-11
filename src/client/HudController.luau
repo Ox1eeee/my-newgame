@@ -35,6 +35,9 @@ local BAR_BACK = Color3.fromRGB(45, 48, 58)
 local DEAD_PIP = Color3.fromRGB(60, 62, 70)
 local CREDITS_COLOR = Color3.fromRGB(120, 230, 120)
 local MIN_TEXT = 9 -- pixels; keeps text readable on small phones
+local NAMEPLATE_SIZE = Vector2.new(6, 1.2) -- studs
+local NAMEPLATE_OFFSET = Vector3.new(0, 1.8, 0)
+local NAMEPLATE_INTERVAL = 0.5 -- seconds between nameplate refreshes
 
 local player = Players.LocalPlayer
 local gui = nil
@@ -129,6 +132,17 @@ local function build()
 	ui.ammo = panel(gui, { Name = "Ammo", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.985, 0.975), Size = UDim2.fromScale(0.2, 0.12) })
 	ui.weaponName = text(ui.ammo, { Text = "", Size = UDim2.fromScale(0.9, 0.34), Position = UDim2.fromScale(0.05, 0.06) })
 	ui.ammoText = text(ui.ammo, { Text = "", Size = UDim2.fromScale(0.9, 0.52), Position = UDim2.fromScale(0.05, 0.42) })
+
+	-- Team tag above the vitals ("BLUE TEAM"), only in a team match.
+	ui.teamTag = text(gui, {
+		Name = "TeamTag",
+		Text = "",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0.015, 0.845),
+		Size = UDim2.fromScale(0.14, 0.04),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = false,
+	})
 
 	-- Near the top-left, below Roblox's top bar: credits (buy phase only).
 	ui.credits = text(gui, {
@@ -273,6 +287,10 @@ local function refreshTop()
 end
 
 local function onRound(data)
+	if data.phase == "Lobby" then
+		round, score, lastPhaseKey = nil, nil, nil
+		return
+	end
 	round = data
 	local key = data.phase .. data.round
 	if key == lastPhaseKey then
@@ -287,6 +305,10 @@ local function onRound(data)
 			elseif you == data.winner then "ROUND WON"
 			else "ROUND LOST"
 		showBanner(title, nil, Config.TEAM_COLORS[data.winner])
+	elseif data.phase == "MatchIntro" then
+		showBanner(string.upper(data.title), data.subtitle)
+	elseif data.phase == "MatchEnd" then
+		showBanner("MATCH OVER", "Back to the lobby soon")
 	elseif data.phase == "Live" and data.mode == "dm" then
 		showBanner("DEATHMATCH", string.format("First to %d kills", Config.DM_KILL_TARGET))
 	end
@@ -294,6 +316,63 @@ end
 
 local function onScore(data)
 	score = data
+end
+
+local function onTeamChanged()
+	local team = player:GetAttribute("Team")
+	ui.teamTag.Visible = team ~= nil
+	if team then
+		ui.teamTag.Text = string.upper(team) .. " TEAM"
+		ui.teamTag.TextColor3 = Config.TEAM_COLORS[team] or TEXT
+	end
+end
+
+-- Teammate nameplates (players and test bots). Enemies get none; Roblox's own name tags are off in a match.
+local nameplates = {} -- [Instance (Player or bot Model)] = BillboardGui
+
+local function nameplate(owner, adornee, name, team, folder)
+	local plate = nameplates[owner]
+	if not plate then
+		plate = Instance.new("BillboardGui")
+		plate.Name = name
+		plate.Size = UDim2.fromScale(NAMEPLATE_SIZE.X, NAMEPLATE_SIZE.Y)
+		plate.StudsOffsetWorldSpace = NAMEPLATE_OFFSET
+		plate.AlwaysOnTop = true
+		plate.LightInfluence = 0
+		text(plate, { Text = name, Size = UDim2.fromScale(1, 1) })
+		plate.Parent = folder
+		nameplates[owner] = plate
+	end
+	plate.Adornee = adornee
+	plate:FindFirstChildOfClass("TextLabel").TextColor3 = Config.TEAM_COLORS[team] or TEXT
+end
+
+local function updateNameplates(folder)
+	local mine = player:GetAttribute("Team")
+	local wanted = {}
+	if mine then
+		for _, other in Players:GetPlayers() do
+			local head = other.Character and other.Character:FindFirstChild("Head")
+			if other ~= player and head and other:GetAttribute("Team") == mine then
+				wanted[other] = true
+				nameplate(other, head, other.Name, mine, folder)
+			end
+		end
+		local bots = workspace:FindFirstChild("TestBots")
+		for _, model in (if bots then bots:GetChildren() else {}) do
+			local head = model:FindFirstChild("Head")
+			if head and model:GetAttribute("Team") == mine then
+				wanted[model] = true
+				nameplate(model, head, model:GetAttribute("DisplayName") or model.Name, mine, folder)
+			end
+		end
+	end
+	for owner, plate in nameplates do
+		if not wanted[owner] then
+			plate:Destroy()
+			nameplates[owner] = nil
+		end
+	end
 end
 
 local function updateLayout(touchMode)
@@ -317,6 +396,17 @@ function HudController.Start()
 	Remotes.get("RoundUpdate").OnClientEvent:Connect(onRound)
 	Remotes.get("ScoreUpdate").OnClientEvent:Connect(onScore)
 	RunService.Heartbeat:Connect(refreshTop)
+	player:GetAttributeChangedSignal("Team"):Connect(onTeamChanged)
+	onTeamChanged()
+	local plates = Instance.new("Folder")
+	plates.Name = "Nameplates"
+	plates.Parent = gui
+	task.spawn(function()
+		while true do
+			updateNameplates(plates)
+			task.wait(NAMEPLATE_INTERVAL)
+		end
+	end)
 end
 
 return HudController

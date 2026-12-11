@@ -117,6 +117,10 @@ local function isEnemyModel(model)
 	if model.Parent and model.Parent.Name == "RangeDummies" then
 		return true
 	end
+	if model.Parent and model.Parent.Name == "TestBots" then
+		local mine = player:GetAttribute("Team")
+		return (model:GetAttribute("Health") or 0) > 0 and (mine == nil or mine ~= model:GetAttribute("Team"))
+	end
 	local other = Players:GetPlayerFromCharacter(model)
 	if not other or other == player then
 		return false

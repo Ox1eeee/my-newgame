@@ -13,6 +13,7 @@ local DamageService = {}
 -- Player-vs-player damage is only on during the Live phase / DM live phase (set by later phases).
 local playerDamageEnabled = false
 local dummies = {} -- [Model] = takeDamage(amount) -> health left
+local bots = {} -- [Model] = TESTING_MODE test bot { name, team, alive, takeDamage(amount) -> health left }
 
 function DamageService.setPlayerDamageEnabled(enabled)
 	playerDamageEnabled = enabled
@@ -27,13 +28,37 @@ function DamageService.isDummy(model)
 	return model ~= nil and dummies[model] ~= nil
 end
 
+-- TESTING_MODE test bots take match damage like players (see TestBots).
+function DamageService.registerBot(model, bot)
+	bots[model] = bot
+end
+
+function DamageService.unregisterBot(model)
+	bots[model] = nil
+end
+
+function DamageService.getBot(model)
+	return model and bots[model]
+end
+
+-- Models of the bots on a team (teammates are excluded from bullet raycasts).
+function DamageService.getBotModels(team)
+	local models = {}
+	for model, bot in bots do
+		if bot.team == team then
+			table.insert(models, model)
+		end
+	end
+	return models
+end
+
 -- Can this player shoot at all right now? Lobby: yes (range). Match: only while player damage is on.
 function DamageService.canShoot(player)
 	local state = PlayerState.get(player)
 	return state ~= nil and state.alive and (not state.inMatch or playerDamageEnabled)
 end
 
--- target = { kind = "dummy", model } or { kind = "player", player, humanoid }.
+-- target = { kind = "dummy", model }, { kind = "bot", model, bot } or { kind = "player", player, humanoid }.
 function DamageService.canDamage(attacker, target)
 	local attackerState = PlayerState.get(attacker)
 	if not attackerState or not attackerState.alive then
@@ -41,6 +66,13 @@ function DamageService.canDamage(attacker, target)
 	end
 	if target.kind == "dummy" then
 		return true
+	end
+	if target.kind == "bot" then
+		local bot = target.bot
+		return bot.alive
+			and playerDamageEnabled
+			and attackerState.inMatch
+			and (attackerState.team == nil or attackerState.team ~= bot.team)
 	end
 	local victim = target.player
 	local victimState = PlayerState.get(victim)
@@ -123,6 +155,28 @@ function DamageService.applyHit(attacker, target, damage, zone, weaponId)
 				killer = attacker.Name,
 				killerTeam = attackerState and attackerState.team,
 				victim = target.model.Name,
+				weaponId = weaponId,
+				headshot = zone == "head",
+				assisters = {},
+			})
+		end
+		return damage, killed
+	end
+
+	if target.kind == "bot" then
+		local bot = target.bot
+		local attackerState = PlayerState.get(attacker)
+		if not bot.alive or not attackerState then
+			return 0, false
+		end
+		local killed = bot.takeDamage(damage) <= 0
+		if killed then
+			attackerState.kills += 1
+			Remotes.get("KillFeed"):FireAllClients({
+				killer = attacker.Name,
+				killerTeam = attackerState.team,
+				victim = bot.name,
+				victimTeam = bot.team,
 				weaponId = weaponId,
 				headshot = zone == "head",
 				assisters = {},
