@@ -47,6 +47,42 @@ Config.HIT_MARKER_KILL_DURATION = 0.45
 Config.HIT_MARKER_KILL_SCALE = 1.6
 Config.DAMAGE_ARC_FADE = 1 -- seconds
 
+-- Settings menu (client only, kept in memory)
+Config.FOV_MIN = 70
+Config.FOV_MAX = 100
+Config.SENS_STEP = 0.1 -- slider step and +/- button step
+Config.FOV_STEP = 1
+Config.CROSSHAIR_COLORS = {
+	Color3.fromRGB(255, 255, 255), -- white (default)
+	Color3.fromRGB(80, 255, 120), -- green
+	Color3.fromRGB(255, 230, 60), -- yellow
+	Color3.fromRGB(60, 230, 255), -- cyan
+	Color3.fromRGB(255, 90, 230), -- pink
+	Color3.fromRGB(255, 70, 70), -- red
+}
+Config.MOBILE_ADS_TOGGLE_DEFAULT = true -- ADS button toggles; the setting can switch it to hold
+Config.MOBILE_AUTO_FIRE_DEFAULT = false -- "Auto-fire when crosshair is on an enemy"
+
+-- Mobile buttons. Sizes are fractions of the screen height. Fire sits left of Roblox's Jump button;
+-- the other big buttons are placed relative to Fire's center (x, y in screen heights).
+Config.MOBILE_FIRE_SIZE = 0.2
+Config.MOBILE_BUTTON_SIZE = 0.11
+Config.MOBILE_SMALL_BUTTON_SIZE = 0.1
+Config.MOBILE_FIRE_GAP = 0.02 -- between Fire and the Jump button
+Config.MOBILE_FIRE_RAISE = 0.05 -- Fire's center sits this much above the Jump button's center
+Config.MOBILE_BUTTON_OFFSETS = {
+	Reload = Vector2.new(-0.19, 0.03),
+	Crouch = Vector2.new(-0.06, -0.2),
+	Ads = Vector2.new(0.12, -0.21),
+	Swap = Vector2.new(-0.19, -0.26),
+}
+-- Small buttons near the top: x is a fraction of the screen width, y of the height.
+Config.MOBILE_TOP_BUTTONS = {
+	Buy = Vector2.new(0.3, 0.1),
+	Settings = Vector2.new(0.64, 0.1),
+	Scoreboard = Vector2.new(0.7, 0.1),
+}
+
 -- Range dummies
 Config.DUMMY_HEALTH = 100
 Config.DUMMY_RESPAWN = 3

@@ -21,22 +21,25 @@ local yaw = 0 -- degrees
 local pitch = 0 -- degrees
 local recoilPitch = 0 -- degrees, added on top of pitch (phase 5)
 local recoilYaw = 0
-local sensitivity = Config.SENS_DEFAULT
+local sensitivity = { mouse = Config.SENS_DEFAULT, touch = Config.SENS_DEFAULT } -- per look source
+local baseFov = Config.FOV_DEFAULT -- the settings menu FOV; ADS zooms relative to the weapon's adsFov
+local cursorFree = false -- the settings menu is open
 local fovValue = Instance.new("NumberValue") -- tweened by setFov
 fovValue.Value = Config.FOV_DEFAULT
 local fovTween = nil
+local zoomed = false -- setFov (ADS) is active; resetFov clears it
 local crouched = false
 local crouchDrop = 0
 local eyePosition = Vector3.zero
 local hiddenParts = {}
 
 local function onLookDelta(delta, source)
-	if GuiService.MenuIsOpen then
+	if GuiService.MenuIsOpen or cursorFree then
 		return
 	end
 	local perPixel = if source == "touch" then Config.LOOK_DEGREES_PER_PIXEL_TOUCH else Config.LOOK_DEGREES_PER_PIXEL_PC
 	-- Zoomed in (ADS / scope): scale with the FOV ratio so the crosshair moves over the target at the same rate.
-	local degrees = perPixel * sensitivity * (fovValue.Value / Config.FOV_DEFAULT)
+	local degrees = perPixel * (sensitivity[source] or sensitivity.mouse) * (fovValue.Value / baseFov)
 	yaw -= delta.X * degrees
 	-- Keep pitch + recoil inside the limit, so no mouse movement is lost to the render clamp.
 	local limit = Config.CAMERA_PITCH_LIMIT
@@ -73,7 +76,7 @@ local function update(deltaTime)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = fovValue.Value
-	if GuiService.MenuIsOpen then
+	if GuiService.MenuIsOpen or cursorFree then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
 	else
@@ -123,8 +126,7 @@ function CameraController.setRecoil(pitchDegrees, yawDegrees)
 	recoilPitch, recoilYaw = pitchDegrees, yawDegrees
 end
 
--- Tweens the FOV to newFov over `duration` seconds (instant when duration is nil or 0).
-function CameraController.setFov(newFov, duration)
+local function applyFov(newFov, duration)
 	if fovTween then
 		fovTween:Cancel()
 		fovTween = nil
@@ -137,20 +139,49 @@ function CameraController.setFov(newFov, duration)
 	fovTween:Play()
 end
 
+-- Tweens the FOV to newFov (a zoom, e.g. ADS) over `duration` seconds (instant when duration is nil or 0).
+function CameraController.setFov(newFov, duration)
+	zoomed = true
+	applyFov(newFov, duration)
+end
+
 function CameraController.resetFov(duration)
-	CameraController.setFov(Config.FOV_DEFAULT, duration)
+	zoomed = false
+	applyFov(baseFov, duration)
 end
 
 function CameraController.getFov()
 	return fovValue.Value
 end
 
-function CameraController.setSensitivity(value)
-	sensitivity = Utils.clamp(value, Config.SENS_MIN, Config.SENS_MAX)
+-- source: "mouse" | "touch" (separate values in the settings menu).
+function CameraController.setSensitivity(value, source)
+	sensitivity[source or "mouse"] = Utils.clamp(value, Config.SENS_MIN, Config.SENS_MAX)
 end
 
-function CameraController.getSensitivity()
-	return sensitivity
+function CameraController.getSensitivity(source)
+	return sensitivity[source or "mouse"]
+end
+
+-- The unzoomed FOV from the settings menu. Applies now unless the player is zoomed in.
+function CameraController.setBaseFov(value)
+	baseFov = Utils.clamp(value, Config.FOV_MIN, Config.FOV_MAX)
+	if not zoomed then
+		applyFov(baseFov)
+	end
+end
+
+function CameraController.getBaseFov()
+	return baseFov
+end
+
+-- Frees the mouse and stops looking (settings menu open).
+function CameraController.setCursorFree(free)
+	cursorFree = free
+end
+
+function CameraController.isCursorFree()
+	return cursorFree
 end
 
 function CameraController.setCrouched(value)

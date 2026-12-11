@@ -193,6 +193,19 @@ local function requestEquip(slot)
 	end
 end
 
+-- Mobile swap button: the next slot (primary -> sidearm -> knife -> primary) that has a weapon.
+local function equipNext()
+	local count = #Weapons.SLOT_KEYS
+	local slot = equippedSlot or Weapons.SLOT_PRIMARY
+	for _ = 1, count - 1 do
+		slot = slot % count + 1
+		if loadout[Weapons.SLOT_KEYS[slot]] then
+			requestEquip(slot)
+			return
+		end
+	end
+end
+
 function WeaponController.getEquippedWeapon()
 	return weapon
 end
@@ -217,6 +230,7 @@ function WeaponController.Start()
 	Remotes.get("DamageNumber").OnClientEvent:Connect(DamageNumbers.show)
 
 	InputController.EquipSlot:Connect(requestEquip)
+	InputController.EquipCycle:Connect(equipNext)
 	InputController.SwapLast:Connect(function()
 		requestEquip(lastSlot)
 	end)
