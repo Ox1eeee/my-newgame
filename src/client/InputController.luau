@@ -69,6 +69,7 @@ local adsToggle = Config.MOBILE_ADS_TOGGLE_DEFAULT
 local touchMode = false
 local lookTouch = nil -- the InputObject of the finger dragging to look
 local lookTouchLast = nil
+local scoreboardShown = false -- the touch Scoreboard button toggles instead of being held
 
 local function updateCrouch()
 	local now = next(crouchKeysDown) ~= nil
@@ -110,6 +111,7 @@ local function releaseAll()
 		setFireHeld(source, false)
 	end
 	setAdsHeld(false)
+	scoreboardShown = false
 	InputController.ScoreboardHold:Fire(false)
 	lookTouch = nil
 end
@@ -179,6 +181,7 @@ local function onInputBegan(input, gameProcessed)
 	elseif key == KEY_BUY then
 		InputController.BuyToggle:Fire()
 	elseif key == KEY_SCOREBOARD then
+		scoreboardShown = true
 		InputController.ScoreboardHold:Fire(true)
 	elseif key == KEY_SETTINGS then
 		InputController.SettingsToggle:Fire()
@@ -196,6 +199,7 @@ local function onInputEnded(input)
 		crouchKeysDown[key] = nil
 		updateCrouch()
 	elseif key == KEY_SCOREBOARD then
+		scoreboardShown = false
 		InputController.ScoreboardHold:Fire(false)
 	end
 end
@@ -281,8 +285,9 @@ local function touchHandlers()
 			end
 		end,
 		[actions.Scoreboard] = function(state)
-			if state == began or state == ended or state == cancelled then
-				InputController.ScoreboardHold:Fire(state == began)
+			if state == began then
+				scoreboardShown = not scoreboardShown
+				InputController.ScoreboardHold:Fire(scoreboardShown)
 			end
 		end,
 	}

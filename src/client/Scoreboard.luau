@@ -1,5 +1,181 @@
 -- Scoreboard: Shows the scoreboard (name, kills, deaths, assists, teammates' credits) while Tab or its button is held.
--- Team modes use two columns; Deathmatch uses one list.
+-- Team modes use two columns (Blue left, Orange right); Deathmatch uses one ranked list. Data comes from ScoreUpdate.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+
 local Scoreboard = {}
+
+local FONT = Enum.Font.GothamBold
+local TEXT = Color3.new(1, 1, 1)
+local DIM_TEXT = Color3.fromRGB(170, 172, 182)
+local PANEL = Color3.fromRGB(15, 17, 22)
+local ROW = Color3.fromRGB(35, 38, 48)
+local OWN_ROW = Color3.fromRGB(70, 74, 92)
+local MIN_TEXT = 9
+local MAX_ROWS = 10 -- DM_MAX_PLAYERS fits in one list
+local ROW_HEIGHT = 1 / (MAX_ROWS + 2) -- of a column: header + column titles + rows
+
+-- Column layout inside a row: { title, field, x, width, alignment }.
+local TEAM_COLUMNS = {
+	{ "NAME", "name", 0.03, 0.47, Enum.TextXAlignment.Left },
+	{ "K", "kills", 0.5, 0.1 },
+	{ "D", "deaths", 0.6, 0.1 },
+	{ "A", "assists", 0.7, 0.1 },
+	{ "$", "credits", 0.8, 0.18 },
+}
+local DM_COLUMNS = {
+	{ "#", "rank", 0.02, 0.08 },
+	{ "NAME", "name", 0.12, 0.5, Enum.TextXAlignment.Left },
+	{ "K", "kills", 0.62, 0.12 },
+	{ "D", "deaths", 0.74, 0.12 },
+	{ "A", "assists", 0.86, 0.12 },
+}
+
+local player = Players.LocalPlayer
+local gui = nil
+local root = nil
+local data = nil
+local shown = false
+
+local function text(parent, value, props)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextColor3 = TEXT
+	l.TextScaled = true
+	l.Text = value
+	for key, v in props do
+		l[key] = v
+	end
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = MIN_TEXT
+	limit.Parent = l
+	l.Parent = parent
+	return l
+end
+
+local function row(parent, index, columns, values, color, background)
+	local r = Instance.new("Frame")
+	r.BorderSizePixel = 0
+	r.BackgroundColor3 = background or ROW
+	r.BackgroundTransparency = if background then 0.2 else 1
+	r.Size = UDim2.fromScale(1, ROW_HEIGHT * 0.9)
+	r.Position = UDim2.fromScale(0, ROW_HEIGHT * index)
+	r.Parent = parent
+	for _, column in columns do
+		local value = values[column[2]]
+		text(r, if value == nil then "" else tostring(value), {
+			TextColor3 = color or TEXT,
+			Size = UDim2.fromScale(column[4], 0.8),
+			Position = UDim2.fromScale(column[3], 0.1),
+			TextXAlignment = column[5] or Enum.TextXAlignment.Center,
+		})
+	end
+end
+
+local function sortRows(rows)
+	table.sort(rows, function(a, b)
+		if a.kills ~= b.kills then
+			return a.kills > b.kills
+		end
+		if a.deaths ~= b.deaths then
+			return a.deaths < b.deaths
+		end
+		return a.name < b.name
+	end)
+	return rows
+end
+
+local function column(parent, x, width, title, color, columns, rows)
+	local c = Instance.new("Frame")
+	c.BackgroundTransparency = 1
+	c.Position = UDim2.fromScale(x, 0.12)
+	c.Size = UDim2.fromScale(width, 0.86)
+	c.Parent = parent
+	text(c, title, { TextColor3 = color, Size = UDim2.fromScale(1, ROW_HEIGHT * 0.9) })
+	local titles = {}
+	for _, col in columns do
+		titles[col[2]] = col[1]
+	end
+	row(c, 1, columns, titles, DIM_TEXT)
+	for index, values in rows do
+		if index > MAX_ROWS then
+			break
+		end
+		row(c, index + 1, columns, values, nil, if values.isYou then OWN_ROW else ROW)
+	end
+end
+
+local function render()
+	if root then
+		root:Destroy()
+		root = nil
+	end
+	if not shown then
+		return
+	end
+	root = Instance.new("Frame")
+	root.Name = "Board"
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.fromScale(0.5, 0.5)
+	root.Size = UDim2.fromScale(0.72, 0.74)
+	root.BackgroundColor3 = PANEL
+	root.BackgroundTransparency = 0.15
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.03, 0)
+	corner.Parent = root
+	root.Parent = gui
+
+	if not data then
+		text(root, "SCOREBOARD", { Size = UDim2.fromScale(1, 0.1), Position = UDim2.fromScale(0, 0.02) })
+		text(root, "No match is running.", { TextColor3 = DIM_TEXT, Size = UDim2.fromScale(1, 0.07), Position = UDim2.fromScale(0, 0.45) })
+		return
+	end
+
+	if data.mode == "dm" then
+		text(root, string.format("DEATHMATCH - first to %d", data.killTarget), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
+		local rows = sortRows(table.clone(data.players))
+		for index, values in rows do
+			values.rank = index
+		end
+		column(root, 0.15, 0.7, "", TEXT, DM_COLUMNS, rows)
+		return
+	end
+
+	text(root, string.format("BLUE %d : %d ORANGE", data.blue, data.orange), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
+	local teams = { Blue = {}, Orange = {} }
+	for _, values in data.players do
+		if teams[values.team] then
+			table.insert(teams[values.team], values)
+		end
+	end
+	column(root, 0.02, 0.47, "BLUE", Config.TEAM_COLORS.Blue, TEAM_COLUMNS, sortRows(teams.Blue))
+	column(root, 0.51, 0.47, "ORANGE", Config.TEAM_COLORS.Orange, TEAM_COLUMNS, sortRows(teams.Orange))
+end
+
+function Scoreboard.Start()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "Scoreboard"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 5
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	InputController.ScoreboardHold:Connect(function(held)
+		shown = held
+		render()
+	end)
+	Remotes.get("ScoreUpdate").OnClientEvent:Connect(function(newData)
+		data = newData
+		if shown then
+			render()
+		end
+	end)
+end
 
 return Scoreboard

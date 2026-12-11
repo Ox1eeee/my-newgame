@@ -9,6 +9,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local LobbyService = require(script.Parent:WaitForChild("LobbyService"))
+local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 
 local SpawnService = {}
 
@@ -32,6 +33,10 @@ local function onCharacterAdded(player, character)
 	humanoid.WalkSpeed = Config.WALK_SPEED
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = Config.JUMP_HEIGHT
+	humanoid.HealthChanged:Connect(function()
+		PlayerState.sendState(player)
+	end)
+	PlayerState.sendState(player)
 	humanoid.Died:Connect(function()
 		task.delay(Config.LOBBY_RESPAWN_DELAY, function()
 			if player.Parent == Players and player.Character == character then

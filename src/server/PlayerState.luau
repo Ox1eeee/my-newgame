@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 
 local PlayerState = {}
@@ -35,9 +36,32 @@ local function newState()
 	}
 end
 
+-- StateUpdate { health, maxHealth, armor, equippedSlot } for the HUD.
+function PlayerState.sendState(player)
+	local state = states[player]
+	if not state or player.Parent ~= Players then
+		return
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	Remotes.get("StateUpdate"):FireClient(player, {
+		health = if humanoid then math.ceil(humanoid.Health) else 0,
+		maxHealth = if humanoid then humanoid.MaxHealth else Config.MAX_HEALTH,
+		armor = math.ceil(state.armor),
+		equippedSlot = state.equippedSlot,
+	})
+end
+
+function PlayerState.sendCredits(player)
+	local state = states[player]
+	if state and player.Parent == Players then
+		Remotes.get("CreditsUpdate"):FireClient(player, state.credits)
+	end
+end
+
 local function create(player)
 	states[player] = newState()
 	player:SetAttribute(PlayerState.ARMOR_ATTRIBUTE, 0)
+	PlayerState.sendCredits(player)
 end
 
 -- The player's state table, or nil if they have left.
@@ -55,8 +79,12 @@ function PlayerState.set(player, key, value)
 		PlayerState.setArmor(player, value)
 	elseif key == "credits" then
 		state.credits = math.clamp(value, 0, Config.MAX_CREDITS)
+		PlayerState.sendCredits(player)
 	else
 		state[key] = value
+		if key == "equippedSlot" then
+			PlayerState.sendState(player)
+		end
 	end
 end
 
@@ -65,6 +93,7 @@ function PlayerState.setArmor(player, value)
 	if state then
 		state.armor = math.max(0, value)
 		player:SetAttribute(PlayerState.ARMOR_ATTRIBUTE, state.armor)
+		PlayerState.sendState(player)
 	end
 end
 

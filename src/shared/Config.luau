@@ -63,6 +63,20 @@ Config.CROSSHAIR_COLORS = {
 Config.MOBILE_ADS_TOGGLE_DEFAULT = true -- ADS button toggles; the setting can switch it to hold
 Config.MOBILE_AUTO_FIRE_DEFAULT = false -- "Auto-fire when crosshair is on an enemy"
 
+-- HUD (section 9)
+Config.KILL_FEED_MAX = 5
+Config.KILL_FEED_DURATION = 6 -- seconds before an entry fades out
+Config.BANNER_DURATION = 2.5 -- center banners ("ROUND 3", "ROUND WON")
+Config.TEAM_COLORS = {
+	Blue = Color3.fromRGB(60, 130, 255),
+	Orange = Color3.fromRGB(255, 140, 40),
+}
+
+-- TESTING_MODE only: fake round data so the HUD can be seen before rounds exist.
+Config.TEST_HUD_MODE = "team" -- "team" or "dm"
+Config.TEST_HUD_TEAM_SIZE = 5 -- players per side, filled with fake bots on the scoreboard
+Config.TEST_HUD_ELIMINATION_INTERVAL = 8 -- seconds between fake eliminations in the live phase
+
 -- Mobile buttons. Sizes are fractions of the screen height. Fire sits left of Roblox's Jump button;
 -- the other big buttons are placed relative to Fire's center (x, y in screen heights).
 Config.MOBILE_FIRE_SIZE = 0.2

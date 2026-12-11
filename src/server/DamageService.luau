@@ -96,7 +96,9 @@ local function onKill(attacker, victim, weaponId, headshot)
 
 	Remotes.get("KillFeed"):FireAllClients({
 		killer = attacker.Name,
+		killerTeam = attackerState.team,
 		victim = victim.Name,
+		victimTeam = victimState.team,
 		weaponId = weaponId,
 		headshot = headshot,
 		assisters = assisters,
@@ -112,7 +114,21 @@ function DamageService.applyHit(attacker, target, damage, zone, weaponId)
 		if not takeDamage then
 			return 0, false
 		end
-		return damage, takeDamage(damage) <= 0
+		local wasAlive = (target.model:GetAttribute("Health") or 0) > 0
+		local killed = takeDamage(damage) <= 0
+		if killed and wasAlive then
+			-- Range kills go to the shooter's kill feed only (no stats).
+			local attackerState = PlayerState.get(attacker)
+			Remotes.get("KillFeed"):FireClient(attacker, {
+				killer = attacker.Name,
+				killerTeam = attackerState and attackerState.team,
+				victim = target.model.Name,
+				weaponId = weaponId,
+				headshot = zone == "head",
+				assisters = {},
+			})
+		end
+		return damage, killed
 	end
 
 	local victim, humanoid = target.player, target.humanoid
