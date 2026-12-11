@@ -152,13 +152,16 @@ local function buildRaycastParams(player)
 	for _, barrier in ArenaService.getBarriers() do
 		table.insert(exclude, barrier)
 	end
-	if state.team ~= nil then
-		for _, other in Players:GetPlayers() do
-			local otherState = PlayerState.get(other)
-			if other ~= player and other.Character and otherState and otherState.team == state.team then
-				table.insert(exclude, other.Character)
-			end
+	for _, other in Players:GetPlayers() do
+		local otherState = PlayerState.get(other)
+		local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+		-- Teammates (no friendly fire) and bodies of the dead (they stay until the next round) don't block shots.
+		local teammate = state.team ~= nil and otherState ~= nil and otherState.team == state.team
+		if other ~= player and other.Character and (teammate or not humanoid or humanoid.Health <= 0) then
+			table.insert(exclude, other.Character)
 		end
+	end
+	if state.team ~= nil then
 		for _, model in DamageService.getBotModels(state.team) do
 			table.insert(exclude, model)
 		end
