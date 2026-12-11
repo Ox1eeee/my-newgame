@@ -116,7 +116,7 @@ local function waitPhase(match, api, duration, stop)
 			api.sendScore()
 			nextScore = os.clock() + SCORE_INTERVAL
 		end
-		task.wait(TICK)
+		task.wait(math.min(TICK, math.max(0, deadline - os.clock()))) -- end on time, so damage stops at 0:00
 	end
 end
 
