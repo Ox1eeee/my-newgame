@@ -78,17 +78,21 @@ Config.TEST_HUD_TEAM_SIZE = 5 -- players per side, filled with fake bots on the 
 Config.TEST_HUD_ELIMINATION_INTERVAL = 8 -- seconds between fake eliminations in the live phase
 
 -- Mobile buttons. Sizes are fractions of the screen height. Fire sits left of Roblox's Jump button;
--- the other big buttons are placed relative to Fire's center (x, y in screen heights).
-Config.MOBILE_FIRE_SIZE = 0.2
-Config.MOBILE_BUTTON_SIZE = 0.11
-Config.MOBILE_SMALL_BUTTON_SIZE = 0.1
-Config.MOBILE_FIRE_GAP = 0.02 -- between Fire and the Jump button
-Config.MOBILE_FIRE_RAISE = 0.05 -- Fire's center sits this much above the Jump button's center
+-- Reload, Ads and Swap are placed relative to Fire's center and Crouch relative to Jump's center
+-- (x, y in screen heights). Buttons are kept MOBILE_EDGE_MARGIN inside the screen edges.
+Config.MOBILE_FIRE_SIZE = 0.24
+Config.MOBILE_BUTTON_SIZE = 0.14
+Config.MOBILE_SMALL_BUTTON_SIZE = 0.11
+Config.MOBILE_FIRE_GAP = 0.03 -- between Fire and the Jump button
+Config.MOBILE_FIRE_RAISE = 0.06 -- Fire's center sits this much above the Jump button's center
+Config.MOBILE_EDGE_MARGIN = 0.02
 Config.MOBILE_BUTTON_OFFSETS = {
-	Reload = Vector2.new(-0.19, 0.03),
-	Crouch = Vector2.new(-0.06, -0.2),
-	Ads = Vector2.new(0.12, -0.21),
-	Swap = Vector2.new(-0.19, -0.26),
+	Reload = Vector2.new(-0.22, 0.05),
+	Ads = Vector2.new(0.0, -0.23),
+	Swap = Vector2.new(-0.2, -0.17),
+}
+Config.MOBILE_JUMP_OFFSETS = {
+	Crouch = Vector2.new(0.0, -0.21),
 }
 -- Small buttons near the top: x is a fraction of the screen width, y of the height.
 Config.MOBILE_TOP_BUTTONS = {

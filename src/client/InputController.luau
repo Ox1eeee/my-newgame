@@ -1,6 +1,5 @@
 -- InputController: the ONLY client module that reads raw input. It turns keys, mouse and touch (look drag and
--- ContextActionService touch buttons) into game signals that the other client modules connect to.
-local ContextActionService = game:GetService("ContextActionService")
+-- the touch buttons MobileControls builds) into game signals that the other client modules connect to.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -40,16 +39,9 @@ local KEY_BUY = Enum.KeyCode.B
 local KEY_SCOREBOARD = Enum.KeyCode.Tab
 local KEY_SETTINGS = Enum.KeyCode.M
 
--- Touch buttons (ContextActionService action names). MobileControls styles and positions them.
-InputController.TouchActions = {
-	Fire = "STRIKE_Fire",
-	Ads = "STRIKE_Ads",
-	Reload = "STRIKE_Reload",
-	Crouch = "STRIKE_Crouch",
-	Swap = "STRIKE_Swap",
-	Buy = "STRIKE_Buy",
-	Scoreboard = "STRIKE_Scoreboard",
-}
+-- Touch buttons. MobileControls builds and positions them; InputController reads their touches
+-- (see attachTouchButton).
+InputController.TOUCH_BUTTONS = { "Fire", "Ads", "Reload", "Crouch", "Swap", "Buy", "Scoreboard" }
 
 -- Input types that switch the touch buttons off on hybrid devices (laptop with a touch screen).
 local NON_TOUCH_INPUTS = {
@@ -70,6 +62,8 @@ local touchMode = false
 local lookTouch = nil -- the InputObject of the finger dragging to look
 local lookTouchLast = nil
 local scoreboardShown = false -- the touch Scoreboard button toggles instead of being held
+local buttonTouches = {} -- [touch InputObject] = button name, while a finger holds a touch button
+local touchHandlers = nil -- [button name] = function(state), set up below
 
 local function updateCrouch()
 	local now = next(crouchKeysDown) ~= nil
@@ -114,6 +108,7 @@ local function releaseAll()
 	scoreboardShown = false
 	InputController.ScoreboardHold:Fire(false)
 	lookTouch = nil
+	table.clear(buttonTouches)
 end
 
 function InputController.isCrouching()
@@ -242,49 +237,53 @@ local function onTouchEnded(touch)
 	if touch == lookTouch then
 		lookTouch = nil
 	end
+	local name = buttonTouches[touch]
+	if name then
+		buttonTouches[touch] = nil
+		touchHandlers[name](Enum.UserInputState.End)
+	end
 end
 
--- ContextActionService touch buttons. Returning Sink keeps the touch from also moving the camera.
-local function touchHandlers()
-	local actions = InputController.TouchActions
+-- Touch button handlers. Each gets Begin when a finger lands on the button and End when that finger lifts
+-- (even if it slid off the button), so Fire can be held while the other thumb looks around.
+do
 	local began = Enum.UserInputState.Begin
 	local ended = Enum.UserInputState.End
-	local cancelled = Enum.UserInputState.Cancel
-	return {
-		[actions.Fire] = function(state)
+	touchHandlers = {
+		Fire = function(state)
 			setFireHeld("touch", state == began)
 		end,
-		[actions.Ads] = function(state)
+		Ads = function(state)
 			if adsToggle then
 				if state == began then
 					setAdsHeld(not adsHeld, true)
 				end
-			elseif state == began or state == ended or state == cancelled then
+			elseif state == began or state == ended then
 				setAdsHeld(state == began, true)
 			end
 		end,
-		[actions.Reload] = function(state)
+		Reload = function(state)
 			if state == began then
 				InputController.ReloadPressed:Fire()
 			end
 		end,
-		[actions.Crouch] = function(state)
+		Crouch = function(state)
 			if state == began then
 				crouchKeysDown.touch = if crouchKeysDown.touch then nil else true
 				updateCrouch()
 			end
 		end,
-		[actions.Swap] = function(state)
+		Swap = function(state)
 			if state == began then
 				InputController.EquipCycle:Fire()
 			end
 		end,
-		[actions.Buy] = function(state)
+		Buy = function(state)
 			if state == began then
 				InputController.BuyToggle:Fire()
 			end
 		end,
-		[actions.Scoreboard] = function(state)
+		Scoreboard = function(state)
 			if state == began then
 				scoreboardShown = not scoreboardShown
 				InputController.ScoreboardHold:Fire(scoreboardShown)
@@ -293,21 +292,30 @@ local function touchHandlers()
 	}
 end
 
-local function bindTouchButtons()
-	for actionName, handler in touchHandlers() do
-		ContextActionService:BindAction(actionName, function(_, state)
-			if state == Enum.UserInputState.Begin or state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-				handler(state)
-			end
-			return Enum.ContextActionResult.Sink
-		end, true)
-	end
+-- Routes a touch button's presses to its handler. The button must be Active so the touch counts as
+-- gameProcessed and does not also start a look drag.
+function InputController.attachTouchButton(name, button)
+	assert(touchHandlers[name], "Unknown touch button " .. tostring(name))
+	button.InputBegan:Connect(function(input)
+		if touchMode and input.UserInputType == Enum.UserInputType.Touch and not buttonTouches[input] then
+			buttonTouches[input] = name
+			touchHandlers[name](Enum.UserInputState.Begin)
+		end
+	end)
 end
 
-local function unbindTouchButtons()
-	for _, actionName in InputController.TouchActions do
-		ContextActionService:UnbindAction(actionName)
+-- True while a finger is holding the named touch button (for pressed feedback).
+function InputController.isTouchButtonHeld(name)
+	for _, held in buttonTouches do
+		if held == name then
+			return true
+		end
 	end
+	return false
+end
+
+local function releaseTouchButtons()
+	table.clear(buttonTouches)
 	setFireHeld("touch", false)
 	setFireHeld("auto", false)
 	if adsFromTouch then
@@ -322,10 +330,8 @@ local function setTouchMode(enabled)
 		return
 	end
 	touchMode = enabled
-	if enabled then
-		bindTouchButtons()
-	else
-		unbindTouchButtons()
+	if not enabled then
+		releaseTouchButtons()
 		lookTouch = nil
 	end
 	InputController.TouchModeChanged:Fire(enabled)
