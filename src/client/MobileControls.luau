@@ -130,6 +130,10 @@ local function isEnemyModel(model)
 	if not player:GetAttribute("InMatch") or not other:GetAttribute("InMatch") then
 		return false
 	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return false -- a body waiting to respawn
+	end
 	local mine, theirs = player:GetAttribute("Team"), other:GetAttribute("Team")
 	return mine == nil or mine ~= theirs
 end
