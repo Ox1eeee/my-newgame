@@ -66,6 +66,9 @@ local HALF_MAP = {
 	{ name = "Ramp", size = Vector3.new(12, RAMP_THICKNESS, RAMP_LENGTH), cframe = rampCFrame(55), color = PLATFORM_COLOR },
 }
 
+-- Inside of the Blue spawn room (between its walls), where buying is allowed. Orange's is the mirror.
+local HALF_SPAWN_ROOM = { cframe = CFrame.new(0, 14, -91), size = Vector3.new(48, 28, 18) }
+
 -- Invisible barrier in the Blue spawn-room exit (20 x 28 x 1).
 local HALF_BARRIER = { size = Vector3.new(20, 28, 1), cframe = CFrame.new(0, 14, -82) }
 
@@ -108,7 +111,7 @@ end
 
 -- Builds the arena and returns:
 -- { model, barriers = { Blue = Part, Orange = Part }, teamSpawns = { Blue = {CFrame}, Orange = {CFrame} },
---   dmSpawns = {CFrame}, center = CFrame }
+--   spawnRooms = { Blue = { cframe, size }, Orange = { cframe, size } }, dmSpawns = {CFrame}, center = CFrame }
 -- options.showSpawnMarkers adds small neon pads on every spawn point (TESTING_MODE).
 function ArenaBuilder.build(options)
 	local model = Instance.new("Model")
@@ -167,6 +170,10 @@ function ArenaBuilder.build(options)
 		model = model,
 		barriers = barriers,
 		teamSpawns = teamSpawns,
+		spawnRooms = {
+			Blue = HALF_SPAWN_ROOM,
+			Orange = { cframe = MIRROR * HALF_SPAWN_ROOM.cframe, size = HALF_SPAWN_ROOM.size },
+		},
 		dmSpawns = dmSpawns,
 		center = CFrame.new(0, 3, 0),
 	}

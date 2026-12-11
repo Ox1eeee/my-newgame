@@ -110,10 +110,18 @@ local function recordDamager(victimState, attacker, amount)
 	victimState.recentDamagers[attacker] = entries
 end
 
+-- KILL_REWARD in team matches (Deathmatch has no economy). PlayerState caps credits at MAX_CREDITS.
+local function payKillReward(attacker, attackerState)
+	if attackerState.inMatch and attackerState.team ~= nil then
+		PlayerState.set(attacker, "credits", attackerState.credits + Config.KILL_REWARD)
+	end
+end
+
 local function onKill(attacker, victim, weaponId, headshot)
 	local attackerState = PlayerState.get(attacker)
 	local victimState = PlayerState.get(victim)
 	attackerState.kills += 1
+	payKillReward(attacker, attackerState)
 	victimState.deaths += 1
 
 	local now = os.clock()
@@ -173,6 +181,7 @@ function DamageService.applyHit(attacker, target, damage, zone, weaponId)
 		local killed = bot.takeDamage(damage) <= 0
 		if killed then
 			attackerState.kills += 1
+			payKillReward(attacker, attackerState)
 			Remotes.get("KillFeed"):FireAllClients({
 				killer = attacker.Name,
 				killerTeam = attackerState.team,

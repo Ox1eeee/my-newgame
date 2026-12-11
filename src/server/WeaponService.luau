@@ -388,6 +388,18 @@ local function onDebugCycleWeapon(player)
 	print(string.format("[Debug] %s primary -> %s", player.Name, weaponId))
 end
 
+-- Puts a weapon in its slot (replacing the old one) with full ammo and equips it (BuyService).
+function WeaponService.giveWeapon(player, weaponId)
+	local state = PlayerState.get(player)
+	local weapon = Weapons.get(weaponId)
+	if not state or not weapon then
+		return
+	end
+	state.loadout[Weapons.SLOT_KEYS[weapon.slot]] = weaponId
+	PlayerState.fillAmmo(player, weaponId)
+	equip(player, weapon.slot, true)
+end
+
 local function onCharacterAdded(player, character)
 	local state = PlayerState.get(player)
 	if not state then

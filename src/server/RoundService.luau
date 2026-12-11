@@ -18,6 +18,12 @@ local TICK = 0.25 -- seconds between win-condition checks
 local SCORE_INTERVAL = 1 -- seconds between ScoreUpdates
 
 local random = Random.new()
+local currentPhase = nil -- "Setup" | "BuyPhase" | "Live" | "RoundEnd" while a team match runs, else nil
+
+-- The current round phase (BuyService only sells during "BuyPhase").
+function RoundService.getPhase()
+	return currentPhase
+end
 
 local function otherTeam(team)
 	return if team == "Blue" then "Orange" else "Blue"
@@ -149,8 +155,10 @@ local function setup(match, api, roundNumber)
 	updateSpectate(match)
 end
 
--- Round income is a stub until the economy phase: only logs what would be paid.
-local function logIncome(match, winner)
+-- Round income at RoundEnd: ROUND_WIN_REWARD for the winners; ROUND_LOSS_REWARD plus the loss streak bonus for the
+-- losers (LOSS_STREAK_BONUS for each consecutive loss after the first, capped at LOSS_STREAK_BONUS_CAP).
+-- PlayerState caps credits at MAX_CREDITS.
+local function payIncome(match, winner)
 	for _, team in TEAMS do
 		local won = team == winner
 		match.lossStreak[team] = if won then 0 else match.lossStreak[team] + 1
@@ -159,7 +167,8 @@ local function logIncome(match, winner)
 		for _, player in match.players do
 			local state = PlayerState.get(player)
 			if state and state.team == team then
-				print(string.format("[Round] income stub: %s (%s) would get %d", player.Name, team, amount))
+				PlayerState.set(player, "credits", state.credits + amount)
+				print(string.format("[Round] income: %s (%s) +%d -> %d", player.Name, team, amount, state.credits))
 			end
 		end
 	end
@@ -177,12 +186,14 @@ function RoundService.run(match, api)
 
 	for roundNumber = 1, Config.MAX_ROUNDS do
 		match.round = roundNumber
+		currentPhase = "Setup"
 		setup(match, api, roundNumber)
 		if over() then
 			break
 		end
 
-		-- BuyPhase: barriers closed, no shooting or damage.
+		-- BuyPhase: barriers closed, no shooting or damage; BuyService sells in spawn rooms.
+		currentPhase = "BuyPhase"
 		api.sendRound("BuyPhase", Config.BUY_PHASE)
 		waitPhase(match, api, Config.BUY_PHASE, over)
 		if over() then
@@ -190,6 +201,7 @@ function RoundService.run(match, api)
 		end
 
 		-- Live: barriers open, damage on, one life.
+		currentPhase = "Live"
 		ArenaService.setBarriers(true)
 		DamageService.setPlayerDamageEnabled(true)
 		api.sendRound("Live", Config.ROUND_LIVE)
@@ -214,14 +226,16 @@ function RoundService.run(match, api)
 		print(string.format("[Round] round %d won by %s (%s), score %d:%d", roundNumber, winner, reason, match.score.Blue, match.score.Orange))
 
 		-- RoundEnd: banner with the winner and the score.
+		currentPhase = "RoundEnd"
 		api.sendRound("RoundEnd", Config.ROUND_END, { winner = winner, blue = match.score.Blue, orange = match.score.Orange })
-		logIncome(match, winner)
+		payIncome(match, winner)
 		waitPhase(match, api, Config.ROUND_END, over)
 		if match.score[winner] >= Config.ROUNDS_TO_WIN or over() then
 			break
 		end
 	end
 
+	currentPhase = nil
 	if #match.players == 0 then
 		return nil
 	end

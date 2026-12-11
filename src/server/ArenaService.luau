@@ -31,6 +31,17 @@ function ArenaService.getTeamSpawnCount(team)
 	return if list then #list else 0
 end
 
+-- True if position is inside the team's spawn room (where buying is allowed).
+function ArenaService.isInSpawnRoom(team, position)
+	local room = arena.spawnRooms[team]
+	if not room then
+		return false
+	end
+	local offset = room.cframe:PointToObjectSpace(position)
+	local half = room.size / 2
+	return math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and math.abs(offset.Z) <= half.Z
+end
+
 -- Both spawn-room barrier parts (excluded from bullet raycasts).
 function ArenaService.getBarriers()
 	return { arena.barriers.Blue, arena.barriers.Orange }
