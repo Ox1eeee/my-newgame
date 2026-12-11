@@ -174,6 +174,10 @@ function CameraController.setCursorFree(free)
 	cursorFree = free
 end
 
+function CameraController.isCursorFree()
+	return cursorFree
+end
+
 function CameraController.setCrouched(value)
 	crouched = value
 end

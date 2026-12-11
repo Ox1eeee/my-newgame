@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
+local CameraController = require(script.Parent:WaitForChild("CameraController"))
 local WeaponController = require(script.Parent:WaitForChild("WeaponController"))
 
 local MobileControls = {}
@@ -146,7 +147,14 @@ local function updateAutoFire()
 	local weapon = WeaponController.getEquippedWeapon()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not autoFireEnabled or not InputController.isTouchMode() or not weapon or not humanoid or humanoid.Health <= 0 then
+	if
+		not autoFireEnabled
+		or CameraController.isCursorFree() -- settings menu open
+		or not InputController.isTouchMode()
+		or not weapon
+		or not humanoid
+		or humanoid.Health <= 0
+	then
 		InputController.setAutoFire(false)
 		return
 	end
