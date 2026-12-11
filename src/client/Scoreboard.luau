@@ -18,6 +18,7 @@ local PANEL = Color3.fromRGB(15, 17, 22)
 local ROW = Color3.fromRGB(35, 38, 48)
 local OWN_ROW = Color3.fromRGB(70, 74, 92)
 local MIN_TEXT = 9
+local PODIUM_COLORS = { Color3.fromRGB(255, 210, 70), Color3.fromRGB(215, 220, 230), Color3.fromRGB(215, 140, 80) }
 local MAX_ROWS = 10 -- DM_MAX_PLAYERS fits in one list
 local ROW_HEIGHT = 1 / (MAX_ROWS + 2) -- of a column: header + column titles + rows
 
@@ -94,11 +95,12 @@ local function sortRows(rows)
 	return rows
 end
 
-local function column(parent, x, width, title, color, columns, rows)
+local function column(parent, x, width, title, color, columns, rows, top)
+	top = top or 0.12
 	local c = Instance.new("Frame")
 	c.BackgroundTransparency = 1
-	c.Position = UDim2.fromScale(x, 0.12)
-	c.Size = UDim2.fromScale(width, 0.86)
+	c.Position = UDim2.fromScale(x, top)
+	c.Size = UDim2.fromScale(width, 0.98 - top)
 	c.Parent = parent
 	text(c, title, { TextColor3 = color, Size = UDim2.fromScale(1, ROW_HEIGHT * 0.9) })
 	local titles = {}
@@ -142,12 +144,28 @@ local function render()
 	end
 
 	if board.mode == "dm" then
-		text(root, if result then "MATCH OVER" else string.format("DEATHMATCH - first to %d", board.killTarget), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
 		local rows = sortRows(table.clone(board.players))
 		for index, values in rows do
 			values.rank = index
 		end
-		column(root, 0.15, 0.7, "", TEXT, DM_COLUMNS, rows)
+		if not result then
+			text(root, string.format("DEATHMATCH - first to %d", board.killTarget), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
+			column(root, 0.15, 0.7, "", TEXT, DM_COLUMNS, rows)
+			return
+		end
+		-- Result: winner title, the top 3 podium (server order: kills, then damage dealt), then everyone.
+		local title = if result.winner == nil then "MATCH OVER"
+			elseif result.winner == player.Name then "VICTORY"
+			else string.upper(result.winner) .. " WINS"
+		text(root, title, { TextColor3 = PODIUM_COLORS[1], Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
+		for place, entry in result.podium or {} do
+			text(root, string.format("%d.  %s   %d kills", place, entry.name, entry.kills), {
+				TextColor3 = PODIUM_COLORS[place],
+				Size = UDim2.fromScale(0.7, 0.06),
+				Position = UDim2.fromScale(0.15, 0.06 + place * 0.065),
+			})
+		end
+		column(root, 0.15, 0.7, "", TEXT, DM_COLUMNS, rows, 0.33)
 		return
 	end
 
