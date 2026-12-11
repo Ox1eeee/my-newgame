@@ -27,6 +27,7 @@ local cursorFree = false -- the settings menu is open
 local fovValue = Instance.new("NumberValue") -- tweened by setFov
 fovValue.Value = Config.FOV_DEFAULT
 local fovTween = nil
+local zoomed = false -- setFov (ADS) is active; resetFov clears it
 local crouched = false
 local crouchDrop = 0
 local eyePosition = Vector3.zero
@@ -125,8 +126,7 @@ function CameraController.setRecoil(pitchDegrees, yawDegrees)
 	recoilPitch, recoilYaw = pitchDegrees, yawDegrees
 end
 
--- Tweens the FOV to newFov over `duration` seconds (instant when duration is nil or 0).
-function CameraController.setFov(newFov, duration)
+local function applyFov(newFov, duration)
 	if fovTween then
 		fovTween:Cancel()
 		fovTween = nil
@@ -139,8 +139,15 @@ function CameraController.setFov(newFov, duration)
 	fovTween:Play()
 end
 
+-- Tweens the FOV to newFov (a zoom, e.g. ADS) over `duration` seconds (instant when duration is nil or 0).
+function CameraController.setFov(newFov, duration)
+	zoomed = true
+	applyFov(newFov, duration)
+end
+
 function CameraController.resetFov(duration)
-	CameraController.setFov(baseFov, duration)
+	zoomed = false
+	applyFov(baseFov, duration)
 end
 
 function CameraController.getFov()
@@ -158,10 +165,9 @@ end
 
 -- The unzoomed FOV from the settings menu. Applies now unless the player is zoomed in.
 function CameraController.setBaseFov(value)
-	local zoomed = fovValue.Value < baseFov - 0.01
 	baseFov = Utils.clamp(value, Config.FOV_MIN, Config.FOV_MAX)
 	if not zoomed then
-		CameraController.setFov(baseFov)
+		applyFov(baseFov)
 	end
 end
 
