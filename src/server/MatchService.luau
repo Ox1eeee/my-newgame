@@ -230,7 +230,7 @@ end
 local function finish()
 	DamageService.setPlayerDamageEnabled(false)
 	ArenaService.setBarriers(true)
-	for _, player in match.players do
+	for _, player in table.clone(match.players) do -- spawning yields; players may leave meanwhile
 		returnToLobby(player)
 	end
 	TestBots.clear()
@@ -244,8 +244,10 @@ local function run()
 	setState("MatchIntro")
 	DamageService.setPlayerDamageEnabled(false)
 	ArenaService.setBarriers(false)
-	for _, player in match.players do
-		spawnPlayer(player)
+	for _, player in table.clone(match.players) do
+		if player.Parent == Players then
+			spawnPlayer(player)
+		end
 	end
 	sendRound("MatchIntro", Config.MATCH_INTRO)
 	waitPhase(Config.MATCH_INTRO, shouldEnd)
