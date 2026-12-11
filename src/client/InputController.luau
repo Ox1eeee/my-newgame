@@ -77,13 +77,14 @@ local function updateCrouch()
 	end
 end
 
+-- Every new press from any source fires FireBegan (so a tap still fires a semi-auto weapon while auto-fire
+-- holds); FireEnded fires only when the last source lets go.
 local function setFireHeld(source, held)
-	local wasHeld = next(fireSources) ~= nil
+	local wasSourceHeld = fireSources[source] == true
 	fireSources[source] = if held then true else nil
-	local isHeld = next(fireSources) ~= nil
-	if isHeld and not wasHeld then
+	if held and not wasSourceHeld then
 		InputController.FireBegan:Fire()
-	elseif wasHeld and not isHeld then
+	elseif not held and wasSourceHeld and next(fireSources) == nil then
 		InputController.FireEnded:Fire()
 	end
 end
