@@ -64,6 +64,7 @@ local crouchKeysDown = {} -- [KeyCode | "touch"] = true
 local crouching = false
 local fireSources = {} -- ["mouse" | "touch" | "auto"] = true; fire is held while any source holds it
 local adsHeld = false
+local adsFromTouch = false -- the current aim came from the touch AIM button
 local adsToggle = Config.MOBILE_ADS_TOGGLE_DEFAULT
 local touchMode = false
 local lookTouch = nil -- the InputObject of the finger dragging to look
@@ -89,11 +90,12 @@ local function setFireHeld(source, held)
 	end
 end
 
-local function setAdsHeld(held)
+local function setAdsHeld(held, fromTouch)
 	if held == adsHeld then
 		return
 	end
 	adsHeld = held
+	adsFromTouch = held and fromTouch == true
 	if held then
 		InputController.AdsBegan:Fire()
 	else
@@ -126,6 +128,9 @@ end
 
 -- Mobile ADS button: true = tap to toggle, false = hold.
 function InputController.setAdsToggle(toggle)
+	if toggle ~= adsToggle and adsFromTouch then
+		setAdsHeld(false) -- a toggled aim would otherwise stay on in hold mode
+	end
 	adsToggle = toggle
 end
 
@@ -248,10 +253,10 @@ local function touchHandlers()
 		[actions.Ads] = function(state)
 			if adsToggle then
 				if state == began then
-					setAdsHeld(not adsHeld)
+					setAdsHeld(not adsHeld, true)
 				end
 			elseif state == began or state == ended or state == cancelled then
-				setAdsHeld(state == began)
+				setAdsHeld(state == began, true)
 			end
 		end,
 		[actions.Reload] = function(state)
@@ -300,6 +305,9 @@ local function unbindTouchButtons()
 	end
 	setFireHeld("touch", false)
 	setFireHeld("auto", false)
+	if adsFromTouch then
+		setAdsHeld(false)
+	end
 	crouchKeysDown.touch = nil
 	updateCrouch()
 end
