@@ -1,5 +1,6 @@
 -- Scoreboard: Shows the scoreboard (name, kills, deaths, assists, teammates' credits) while Tab or its button is held.
 -- Team modes use two columns (Blue left, Orange right); Deathmatch uses one ranked list. Data comes from ScoreUpdate.
+-- At MatchEnd the MatchResult board (winner + final score) stays on screen for MATCH_END seconds.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,6 +42,8 @@ local gui = nil
 local root = nil
 local data = nil
 local shown = false
+local result = nil -- the MatchResult board, forced on screen for its duration
+local resultToken = 0
 
 local function text(parent, value, props)
 	local l = Instance.new("TextLabel")
@@ -116,9 +119,10 @@ local function render()
 		root:Destroy()
 		root = nil
 	end
-	if not shown then
+	if not shown and not result then
 		return
 	end
+	local board = result or data
 	root = Instance.new("Frame")
 	root.Name = "Board"
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -131,15 +135,15 @@ local function render()
 	corner.Parent = root
 	root.Parent = gui
 
-	if not data then
+	if not board then
 		text(root, "SCOREBOARD", { Size = UDim2.fromScale(1, 0.1), Position = UDim2.fromScale(0, 0.02) })
 		text(root, "No match is running.", { TextColor3 = DIM_TEXT, Size = UDim2.fromScale(1, 0.07), Position = UDim2.fromScale(0, 0.45) })
 		return
 	end
 
-	if data.mode == "dm" then
-		text(root, string.format("DEATHMATCH - first to %d", data.killTarget), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
-		local rows = sortRows(table.clone(data.players))
+	if board.mode == "dm" then
+		text(root, if result then "MATCH OVER" else string.format("DEATHMATCH - first to %d", board.killTarget), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
+		local rows = sortRows(table.clone(board.players))
 		for index, values in rows do
 			values.rank = index
 		end
@@ -147,9 +151,19 @@ local function render()
 		return
 	end
 
-	text(root, string.format("BLUE %d : %d ORANGE", data.blue, data.orange), { Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
+	local title = string.format("BLUE %d : %d ORANGE", board.blue, board.orange)
+	local titleColor = TEXT
+	if result then
+		local outcome = if result.winner == nil then "MATCH OVER"
+			elseif result.you == result.winner then "VICTORY"
+			elseif result.you == nil then string.upper(result.winner) .. " WINS"
+			else "DEFEAT"
+		title = outcome .. "   " .. title
+		titleColor = Config.TEAM_COLORS[result.winner] or TEXT
+	end
+	text(root, title, { TextColor3 = titleColor, Size = UDim2.fromScale(1, 0.09), Position = UDim2.fromScale(0, 0.02) })
 	local teams = { Blue = {}, Orange = {} }
-	for _, values in data.players do
+	for _, values in board.players do
 		if teams[values.team] then
 			table.insert(teams[values.team], values)
 		end
@@ -172,15 +186,25 @@ function Scoreboard.Start()
 	end)
 	Remotes.get("RoundUpdate").OnClientEvent:Connect(function(round)
 		if round.phase == "Lobby" then
-			data = nil -- back in the lobby: the last match's board is gone
-			if shown then
+			data, result = nil, nil -- back in the lobby: the last match's board is gone
+			render()
+		end
+	end)
+	Remotes.get("MatchResult").OnClientEvent:Connect(function(newResult)
+		result = newResult
+		resultToken += 1
+		local token = resultToken
+		render()
+		task.delay(newResult.duration or Config.MATCH_END, function()
+			if token == resultToken then
+				result = nil
 				render()
 			end
-		end
+		end)
 	end)
 	Remotes.get("ScoreUpdate").OnClientEvent:Connect(function(newData)
 		data = newData
-		if shown then
+		if shown and not result then
 			render()
 		end
 	end)

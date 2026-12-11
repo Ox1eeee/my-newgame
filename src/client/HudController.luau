@@ -300,15 +300,14 @@ local function onRound(data)
 	if data.phase == "BuyPhase" then
 		showBanner("ROUND " .. data.round, "BUY PHASE")
 	elseif data.phase == "RoundEnd" and data.winner then
-		local you = score and score.you
+		local you = player:GetAttribute("Team")
 		local title = if you == nil then string.upper(data.winner) .. " WINS THE ROUND"
 			elseif you == data.winner then "ROUND WON"
 			else "ROUND LOST"
-		showBanner(title, nil, Config.TEAM_COLORS[data.winner])
+		local subtitle = if data.blue then string.format("BLUE %d : %d ORANGE", data.blue, data.orange) else nil
+		showBanner(title, subtitle, Config.TEAM_COLORS[data.winner])
 	elseif data.phase == "MatchIntro" then
 		showBanner(string.upper(data.title), data.subtitle)
-	elseif data.phase == "MatchEnd" then
-		showBanner("MATCH OVER", "Back to the lobby soon")
 	elseif data.phase == "Live" and data.mode == "dm" then
 		showBanner("DEATHMATCH", string.format("First to %d kills", Config.DM_KILL_TARGET))
 	end

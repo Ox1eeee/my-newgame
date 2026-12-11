@@ -169,6 +169,7 @@ function DamageService.applyHit(attacker, target, damage, zone, weaponId)
 		if not bot.alive or not attackerState then
 			return 0, false
 		end
+		attackerState.damageDealtThisRound += damage
 		local killed = bot.takeDamage(damage) <= 0
 		if killed then
 			attackerState.kills += 1

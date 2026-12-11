@@ -1,5 +1,6 @@
 -- MatchService: Runs one match at a time: assigns teams, starts the mode's rules, and returns everyone to the lobby.
 -- Owns the overall match state (Lobby -> MatchIntro -> Playing -> MatchEnd -> Lobby) that the other services check.
+-- Team modes play their rounds through RoundService during Playing.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +13,7 @@ local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local SpawnService = require(script.Parent:WaitForChild("SpawnService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
 local TestBots = require(script.Parent:WaitForChild("TestBots"))
+local RoundService = require(script.Parent:WaitForChild("RoundService"))
 
 local MatchService = {}
 
@@ -52,9 +54,9 @@ local function shuffle(list)
 	return list
 end
 
--- Sends each player in `entries` the scoreboard. entries: { player?, name, team, kills, deaths, assists, credits }.
--- Credits are only included for the viewer's teammates and the viewer.
-function MatchService.sendScoreboard(header, entries)
+-- Sends each player in `entries` the scoreboard over `remoteName` (default ScoreUpdate).
+-- entries: { player?, name, team, kills, deaths, assists, credits }. Credits only go to the viewer's teammates.
+function MatchService.sendScoreboard(header, entries, remoteName)
 	for _, viewer in entries do
 		if viewer.player and viewer.player.Parent == Players then
 			local rows = {}
@@ -73,7 +75,7 @@ function MatchService.sendScoreboard(header, entries)
 			local data = table.clone(header)
 			data.you = viewer.team
 			data.players = rows
-			Remotes.get("ScoreUpdate"):FireClient(viewer.player, data)
+			Remotes.get(remoteName or "ScoreUpdate"):FireClient(viewer.player, data)
 		end
 	end
 end
@@ -100,7 +102,7 @@ local function members(team)
 	return count, alive
 end
 
-local function sendScore()
+local function scoreEntries()
 	local entries = {}
 	for _, player in match.players do
 		local playerState = PlayerState.get(player)
@@ -119,17 +121,33 @@ local function sendScore()
 	for _, bot in match.bots do
 		table.insert(entries, bot)
 	end
+	return entries
+end
+
+local function scoreHeader()
 	local _, blueAlive = members("Blue")
 	local _, orangeAlive = members("Orange")
-	MatchService.sendScoreboard({
+	return {
 		mode = modeKind(match.mode),
-		blue = 0,
-		orange = 0,
+		blue = match.score.Blue,
+		orange = match.score.Orange,
 		blueAlive = blueAlive,
 		orangeAlive = orangeAlive,
 		teamSize = match.mode.teamSize or 0,
 		killTarget = Config.DM_KILL_TARGET,
-	}, entries)
+	}
+end
+
+local function sendScore()
+	MatchService.sendScoreboard(scoreHeader(), scoreEntries())
+end
+
+-- MatchResult: the final scoreboard plus the winner ("Blue" / "Orange", or nil) and how long it shows.
+local function sendResult(winner)
+	local header = scoreHeader()
+	header.winner = winner
+	header.duration = Config.MATCH_END
+	MatchService.sendScoreboard(header, scoreEntries(), "MatchResult")
 end
 
 local function matchTitle(mode)
@@ -139,20 +157,25 @@ local function matchTitle(mode)
 	return string.format("%s: first to %d rounds", mode.displayName, Config.ROUNDS_TO_WIN)
 end
 
-local function sendRound(phase, duration)
+-- RoundUpdate to every match player. extra (optional) adds fields such as winner / blue / orange.
+local function sendRound(phase, duration, extra)
 	local endsAt = workspace:GetServerTimeNow() + duration
 	for _, player in match.players do
 		local playerState = PlayerState.get(player)
 		if player.Parent == Players and playerState then
-			Remotes.get("RoundUpdate"):FireClient(player, {
+			local data = {
 				mode = modeKind(match.mode),
 				phase = phase,
-				round = 1,
+				round = match.round,
 				maxRounds = Config.MAX_ROUNDS,
 				endsAt = endsAt,
 				title = matchTitle(match.mode),
 				subtitle = if playerState.team then "You are on " .. string.upper(playerState.team) else "Free for all",
-			})
+			}
+			for key, value in extra or {} do
+				data[key] = value
+			end
+			Remotes.get("RoundUpdate"):FireClient(player, data)
 		end
 	end
 end
@@ -234,6 +257,9 @@ local function finish()
 	DamageService.setPlayerDamageEnabled(false)
 	ArenaService.setBarriers(true)
 	for _, player in table.clone(match.players) do -- spawning yields; players may leave meanwhile
+		if player.Parent == Players then
+			Remotes.get("SpectateTarget"):FireClient(player, nil)
+		end
 		returnToLobby(player)
 	end
 	TestBots.clear()
@@ -255,20 +281,33 @@ local function run()
 	sendRound("MatchIntro", Config.MATCH_INTRO)
 	waitPhase(Config.MATCH_INTRO, shouldEnd)
 
-	-- Playing: placeholder until rounds exist (Phase 9). Damage is on so test bots can be shot.
+	local winner = nil
 	if not shouldEnd() then
 		setState("Playing")
-		ArenaService.setBarriers(true)
-		DamageService.setPlayerDamageEnabled(true)
-		sendRound("Playing", Config.MATCH_PLACEHOLDER_TIME)
-		waitPhase(Config.MATCH_PLACEHOLDER_TIME, shouldEnd)
+		if match.mode.freeForAll then
+			-- Deathmatch placeholder until its own phase. Damage is on so test bots can be shot.
+			ArenaService.setBarriers(true)
+			DamageService.setPlayerDamageEnabled(true)
+			sendRound("Playing", Config.MATCH_PLACEHOLDER_TIME)
+			waitPhase(Config.MATCH_PLACEHOLDER_TIME, shouldEnd)
+		else
+			winner = RoundService.run(match, {
+				sendRound = sendRound,
+				sendScore = sendScore,
+				spawnPlayer = spawnPlayer,
+			})
+		end
+	elseif not match.mode.freeForAll and #match.players > 0 then
+		-- A team emptied during the intro: the other team wins.
+		winner = if members("Blue") == 0 then "Orange" else "Blue"
 	end
 
-	-- MatchEnd.
+	-- MatchEnd: result screen, then back to the lobby.
 	if #match.players > 0 then
 		setState("MatchEnd")
 		DamageService.setPlayerDamageEnabled(false)
-		sendRound("MatchEnd", Config.MATCH_END)
+		sendRound("MatchEnd", Config.MATCH_END, { winner = winner, blue = match.score.Blue, orange = match.score.Orange })
+		sendResult(winner)
 		waitPhase(Config.MATCH_END)
 	end
 	finish()
@@ -302,7 +341,7 @@ function MatchService.startMatch(mode, queued)
 	end
 	shuffle(slots)
 
-	match = { mode = mode, players = players, bots = {}, spawnIndex = {} }
+	match = { mode = mode, players = players, bots = {}, spawnIndex = {}, round = 1, score = { Blue = 0, Orange = 0 } }
 	local nextIndex = { Blue = 0, Orange = 0, DM = 0 }
 	local dmSpawns = shuffle(table.clone(ArenaService.getDMSpawns()))
 	for slot, member in slots do
@@ -344,7 +383,10 @@ end
 function MatchService.Start()
 	SpawnService.setMatchRespawnHandler(function(player)
 		if match and table.find(match.players, player) then
-			spawnPlayer(player)
+			-- Team modes: one life per round; RoundService respawns everyone at the next Setup.
+			if match.mode.freeForAll then
+				spawnPlayer(player)
+			end
 		else
 			SpawnService.spawnInLobby(player)
 		end

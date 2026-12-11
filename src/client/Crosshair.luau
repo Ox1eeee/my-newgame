@@ -217,6 +217,13 @@ function Crosshair.getColor()
 	return lineColor
 end
 
+-- Hidden while spectating.
+function Crosshair.setVisible(visible)
+	if gui then
+		gui.Enabled = visible
+	end
+end
+
 function Crosshair.Start()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Crosshair"

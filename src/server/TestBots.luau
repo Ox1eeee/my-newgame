@@ -10,10 +10,12 @@ local TestBots = {}
 local DM_COLOR = Color3.fromRGB(170, 170, 180)
 local HEAD_COLOR = Color3.fromRGB(240, 235, 225)
 
+local TORSO_OFFSET = Vector3.new(0, 3.7, 0) -- the PrimaryPart (Torso) above the base point
+
 -- Offsets from the bot's base point on the floor. HitZone is what DamageService reads.
 local PARTS = {
 	{ name = "Head", shape = Enum.PartType.Ball, size = Vector3.new(1.6, 1.6, 1.6), offset = Vector3.new(0, 5.6, 0), zone = "Head", head = true },
-	{ name = "Torso", size = Vector3.new(2, 2.2, 1), offset = Vector3.new(0, 3.7, 0), zone = "Body" },
+	{ name = "Torso", size = Vector3.new(2, 2.2, 1), offset = TORSO_OFFSET, zone = "Body" },
 	{ name = "LeftArm", size = Vector3.new(0.8, 2, 0.8), offset = Vector3.new(-1.45, 3.6, 0), zone = "Limb" },
 	{ name = "RightArm", size = Vector3.new(0.8, 2, 0.8), offset = Vector3.new(1.45, 3.6, 0), zone = "Limb" },
 	{ name = "LeftLeg", size = Vector3.new(0.9, 2.6, 0.9), offset = Vector3.new(-0.5, 1.3, 0), zone = "Limb" },
@@ -33,7 +35,7 @@ local function getFolder()
 end
 
 -- Spawns a bot at a spawn CFrame (root height above the floor). team is "Blue", "Orange" or nil (DM).
--- Returns the bot: { name, team, alive, kills, deaths, assists, credits, model, takeDamage }.
+-- Returns the bot: { name, team, alive, health, kills, deaths, assists, credits, model, spawnCFrame, takeDamage }.
 function TestBots.spawn(name, team, spawnCFrame)
 	local base = spawnCFrame - Vector3.new(0, Config.SPAWN_ROOT_HEIGHT, 0)
 	local color = if team then Config.TEAM_COLORS[team] else DM_COLOR
@@ -62,30 +64,40 @@ function TestBots.spawn(name, team, spawnCFrame)
 		name = name,
 		team = team,
 		alive = true,
+		health = Config.TEST_BOT_HEALTH,
 		kills = 0,
 		deaths = 0,
 		assists = 0,
 		credits = Config.STARTING_CREDITS,
 		model = model,
+		spawnCFrame = spawnCFrame,
 	}
-	local health = Config.TEST_BOT_HEALTH
 	function bot.takeDamage(amount)
 		if not bot.alive then
 			return 0
 		end
-		health = math.max(0, health - amount)
-		model:SetAttribute("Health", health)
-		if health <= 0 then
+		bot.health = math.max(0, bot.health - amount)
+		model:SetAttribute("Health", bot.health)
+		if bot.health <= 0 then
 			bot.alive = false
 			bot.deaths += 1
-			model.Parent = nil -- stays down until the match ends (no respawns yet)
+			model.Parent = nil -- stays down until TestBots.reset (next round) or the match ends
 		end
-		return health
+		return bot.health
 	end
 	DamageService.registerBot(model, bot)
 	model.Parent = getFolder()
 	table.insert(bots, bot)
 	return bot
+end
+
+-- Puts a bot back at its spawn with full health (round Setup).
+function TestBots.reset(bot)
+	bot.health = Config.TEST_BOT_HEALTH
+	bot.alive = true
+	bot.model:SetAttribute("Health", bot.health)
+	bot.model:PivotTo(bot.spawnCFrame - Vector3.new(0, Config.SPAWN_ROOT_HEIGHT, 0) + TORSO_OFFSET)
+	bot.model.Parent = getFolder()
 end
 
 -- Removes every bot.

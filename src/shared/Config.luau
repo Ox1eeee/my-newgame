@@ -72,11 +72,6 @@ Config.TEAM_COLORS = {
 	Orange = Color3.fromRGB(255, 140, 40),
 }
 
--- TESTING_MODE only: fake round data so the HUD can be seen before rounds exist.
-Config.TEST_HUD_MODE = "team" -- "team" or "dm"
-Config.TEST_HUD_TEAM_SIZE = 5 -- players per side, filled with fake bots on the scoreboard
-Config.TEST_HUD_ELIMINATION_INTERVAL = 8 -- seconds between fake eliminations in the live phase
-
 -- Mobile buttons. Sizes are fractions of the screen height. Fire sits left of Roblox's Jump button;
 -- Reload, Ads and Swap are placed relative to Fire's center and Crouch relative to Jump's center
 -- (x, y in screen heights). Buttons are kept MOBILE_EDGE_MARGIN inside the screen edges.
@@ -152,8 +147,8 @@ Config.MOVING_SPEED_THRESHOLD = 3 -- studs/s of horizontal speed above which a p
 Config.MATCH_LOADOUT = { sidearm = "Pistol", knife = "Knife" } -- no primary until the buy menu exists
 Config.QUEUE_CHECK_INTERVAL = 0.25 -- seconds between queue pad checks
 Config.QUEUE_PAD_HEIGHT = 6 -- studs above a pad's top that still count as standing on it
-Config.MATCH_PLACEHOLDER_TIME = 30 -- Phase 8 placeholder: how long Playing lasts until rounds exist
-Config.MATCH_RESPAWN_DELAY = 3 -- Phase 8 placeholder: seconds before a dead player respawns at their match spawn
+Config.MATCH_PLACEHOLDER_TIME = 30 -- Deathmatch placeholder: how long Playing lasts until Deathmatch exists
+Config.MATCH_RESPAWN_DELAY = 3 -- Deathmatch placeholder: seconds before a dead player respawns at a DM spawn
 
 -- Timers (seconds)
 Config.QUEUE_COUNTDOWN = 10
