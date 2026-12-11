@@ -125,9 +125,13 @@ local function isEnemyModel(model)
 	if not other or other == player then
 		return false
 	end
-	-- Team ids come from the match phases; without them (lobby) players are never auto-fire targets.
+	-- Only players in the match are targets (never in the lobby): any of them in Deathmatch (no teams),
+	-- otherwise only the other team.
+	if not player:GetAttribute("InMatch") or not other:GetAttribute("InMatch") then
+		return false
+	end
 	local mine, theirs = player:GetAttribute("Team"), other:GetAttribute("Team")
-	return mine ~= nil and theirs ~= nil and mine ~= theirs
+	return mine == nil or mine ~= theirs
 end
 
 local function updateAutoFire()

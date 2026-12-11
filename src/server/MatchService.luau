@@ -19,6 +19,7 @@ MatchService.StateChanged = Utils.createSignal() -- (state)
 
 local TEAMS = ArenaService.TEAMS
 local TEAM_ATTRIBUTE = "Team" -- read by clients for nameplates, HUD colors and auto-fire
+local IN_MATCH_ATTRIBUTE = "InMatch" -- read by clients (auto-fire targets in Deathmatch, where there are no teams)
 local TICK = 0.25 -- seconds between end-condition checks
 local SCORE_INTERVAL = 1 -- seconds between ScoreUpdates
 
@@ -211,6 +212,7 @@ local function prepare(player, team, index)
 	PlayerState.set(player, "credits", Config.STARTING_CREDITS)
 	PlayerState.setArmor(player, 0)
 	player:SetAttribute(TEAM_ATTRIBUTE, team)
+	player:SetAttribute(IN_MATCH_ATTRIBUTE, true)
 	match.spawnIndex[player] = index
 end
 
@@ -222,6 +224,7 @@ local function returnToLobby(player)
 		PlayerState.setArmor(player, 0)
 	end
 	player:SetAttribute(TEAM_ATTRIBUTE, nil)
+	player:SetAttribute(IN_MATCH_ATTRIBUTE, nil)
 	if player.Parent == Players then
 		SpawnService.spawnInLobby(player) -- WeaponService restores the lobby loadout on spawn
 	end
