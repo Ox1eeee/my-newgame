@@ -42,6 +42,8 @@ local hitMarker = nil
 local hitMarkerLines = {}
 local hitMarkerTween = nil
 
+local lineColor = Config.CROSSHAIR_COLORS[1]
+
 local function makeFrame(name, parent, color)
 	local frame = Instance.new("Frame")
 	frame.Name = name
@@ -62,7 +64,7 @@ end
 
 local function buildLines()
 	for _, name in { "Top", "Bottom", "Left", "Right" } do
-		local line = makeFrame(name, gui)
+		local line = makeFrame(name, gui, lineColor)
 		addOutline(line)
 		lines[name] = line
 	end
@@ -201,6 +203,18 @@ local function update()
 	for _, line in lines do
 		line.Visible = not scoped
 	end
+end
+
+-- Crosshair line color (settings menu).
+function Crosshair.setColor(color)
+	lineColor = color
+	for _, line in lines do
+		line.BackgroundColor3 = color
+	end
+end
+
+function Crosshair.getColor()
+	return lineColor
 end
 
 function Crosshair.Start()
