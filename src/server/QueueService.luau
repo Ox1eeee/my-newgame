@@ -44,6 +44,9 @@ local function leave(player)
 		local list = queues[modeId]
 		table.remove(list, table.find(list, player))
 		queueOf[player] = nil
+		if not Config.getMode(modeId).freeForAll then
+			countdownEnds[modeId] = nil -- someone left a team queue: the countdown restarts once it refills
+		end
 	end
 end
 
