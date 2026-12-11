@@ -95,7 +95,7 @@ local function equip(player, slot, force)
 	if slot ~= state.equippedSlot then
 		state.lastSlot = state.equippedSlot
 	end
-	state.equippedSlot = slot
+	PlayerState.set(player, "equippedSlot", slot)
 	state.ads = false
 	rt.equipUntil = os.clock() + Config.EQUIP_TIME
 	attachModel(player, weaponId)

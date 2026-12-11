@@ -169,10 +169,9 @@ local function onLoadoutUpdate(data)
 	end
 end
 
--- Ammo also goes to the Output until the HUD (later phase).
-local function onAmmoUpdate(weaponId, newMag, reserve, newReloading)
+-- The HUD (HudController) shows the ammo; this keeps the local prediction in sync.
+local function onAmmoUpdate(weaponId, newMag, _reserve, newReloading)
 	if newMag == nil then
-		print(string.format("[Ammo] %s (melee)", weaponId))
 		return
 	end
 	local current = weapon and weapon.id == weaponId
@@ -183,8 +182,6 @@ local function onAmmoUpdate(weaponId, newMag, reserve, newReloading)
 		end
 		reloading = newReloading
 	end
-	local reserveText = if reserve < 0 then "inf" else tostring(reserve)
-	print(string.format("[Ammo] %s  %d / %s%s", weaponId, newMag, reserveText, if newReloading then "  (reloading)" else ""))
 end
 
 local function requestEquip(slot)

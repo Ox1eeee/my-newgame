@@ -1,6 +1,5 @@
--- MobileControls: Styles and positions the ContextActionService touch buttons that InputController binds
--- (Fire, ADS, Reload, Crouch, weapon swap, Buy, Scoreboard) and runs the optional auto-fire.
-local ContextActionService = game:GetService("ContextActionService")
+-- MobileControls: Builds and positions the touch buttons (Fire, ADS, Reload, Crouch, weapon swap, Buy, Scoreboard)
+-- with drawn icons, hands their touches to InputController, and runs the optional auto-fire.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,31 +10,27 @@ local Config = require(Shared:WaitForChild("Config"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local CameraController = require(script.Parent:WaitForChild("CameraController"))
 local WeaponController = require(script.Parent:WaitForChild("WeaponController"))
+local ButtonIcons = require(script.Parent:WaitForChild("ButtonIcons"))
 
 local MobileControls = {}
 
-local TITLES = {
-	Fire = "FIRE",
-	Ads = "AIM",
-	Reload = "R",
-	Crouch = "CROUCH",
-	Swap = "SWAP",
-	Buy = "BUY",
-	Scoreboard = "TAB",
-}
 local BUTTON_COLOR = Color3.fromRGB(25, 28, 36)
-local FIRE_COLOR = Color3.fromRGB(200, 60, 50)
-local ACTIVE_COLOR = Color3.fromRGB(70, 160, 255)
-local TEXT_COLOR = Color3.new(1, 1, 1)
-local BUTTON_TRANSPARENCY = 0.35
+local FIRE_COLOR = Color3.fromRGB(205, 55, 45)
+local ACTIVE_COLOR = Color3.fromRGB(50, 140, 255)
+local OUTLINE_COLOR = Color3.new(1, 1, 1)
+local BUTTON_TRANSPARENCY = 0.25
+local PRESSED_SCALE = 0.9
+local ICON_SCALE = 0.62
 local FALLBACK_JUMP = { center = Vector2.new(-0.25, -0.22), size = 0.18 } -- screen heights from the bottom-right corner
+local TOGGLES = { Ads = InputController.isAdsHeld, Crouch = InputController.isCrouching }
 
 local player = Players.LocalPlayer
 local autoFireEnabled = Config.MOBILE_AUTO_FIRE_DEFAULT
+local gui = nil
+local buttons = {} -- [name] = { button, scale, outline }
 local layoutKey = nil
-local styled = {} -- [button] = true
 
--- Converts between a ScreenGui's coordinates and real screen pixels (some ScreenGuis start below the top bar).
+-- Converts a GuiObject's position to real screen pixels (some ScreenGuis start below the top bar).
 local function guiOffset(instance)
 	local screenGui = instance:FindFirstAncestorOfClass("ScreenGui")
 	if screenGui and not screenGui.IgnoreGuiInset then
@@ -50,83 +45,71 @@ local function getJumpButton()
 	return frame and frame:FindFirstChild("JumpButton")
 end
 
-local function style(button, name)
-	if styled[button] then
-		return
-	end
-	styled[button] = true
-	button.ImageTransparency = 1
+local function buildButton(name)
+	local button = Instance.new("TextButton")
+	button.Name = name .. "Button"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.Active = true -- touches on it are gameProcessed, so they don't also move the camera
+	button.BorderSizePixel = 0
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.BackgroundColor3 = if name == "Fire" then FIRE_COLOR else BUTTON_COLOR
 	button.BackgroundTransparency = BUTTON_TRANSPARENCY
-	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = button
-	local title = button:FindFirstChild("ActionTitle")
-	if title then
-		title.TextScaled = true
-		title.TextColor3 = TEXT_COLOR
-		title.Font = Enum.Font.GothamBold
-		title.Size = UDim2.fromScale(0.7, 0.4)
-		title.Position = UDim2.fromScale(0.15, 0.3)
-	end
+	local outline = Instance.new("UIStroke")
+	outline.Color = OUTLINE_COLOR
+	outline.Transparency = 0.4
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Parent = button
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	ButtonIcons.draw(name, button, ICON_SCALE)
+	button.Parent = gui
+	InputController.attachTouchButton(name, button)
+	buttons[name] = { button = button, scale = scale, outline = outline }
 end
 
--- Places a button by its center in screen pixels, with its size in pixels.
-local function place(button, center, size)
-	local parent = button.Parent
-	if not parent or not parent:IsA("GuiObject") then
-		return
-	end
-	local local_ = center - guiOffset(button) - parent.AbsolutePosition
-	button.Size = UDim2.fromOffset(size, size)
-	button.Position = UDim2.fromOffset(local_.X, local_.Y)
-end
-
-local function getButtons()
-	local buttons = {}
-	for name, actionName in InputController.TouchActions do
-		local button = ContextActionService:GetButton(actionName)
-		if button then
-			buttons[name] = button
-		end
-	end
-	return buttons
+-- Places a button by its center in screen pixels, kept fully on screen.
+local function place(name, center, size, viewport)
+	local entry = buttons[name]
+	local margin = Config.MOBILE_EDGE_MARGIN * viewport.Y + size / 2
+	local x = math.clamp(center.X, margin, viewport.X - margin)
+	local y = math.clamp(center.Y, margin, viewport.Y - margin)
+	entry.button.Size = UDim2.fromOffset(size, size)
+	entry.button.Position = UDim2.fromOffset(x, y)
+	entry.outline.Thickness = math.max(1, size * 0.03)
 end
 
 local function layout(viewport, jumpCenter, jumpSize)
 	local height = viewport.Y
-	local buttons = getButtons()
-	for name, button in buttons do
-		ContextActionService:SetTitle(InputController.TouchActions[name], TITLES[name])
-		style(button, name)
-	end
-
 	local fireSize = Config.MOBILE_FIRE_SIZE * height
 	local fireCenter = jumpCenter
 		- Vector2.new(jumpSize / 2 + Config.MOBILE_FIRE_GAP * height + fireSize / 2, Config.MOBILE_FIRE_RAISE * height)
-	if buttons.Fire then
-		place(buttons.Fire, fireCenter, fireSize)
-	end
+	place("Fire", fireCenter, fireSize, viewport)
+	local size = Config.MOBILE_BUTTON_SIZE * height
 	for name, offset in Config.MOBILE_BUTTON_OFFSETS do
-		if buttons[name] then
-			place(buttons[name], fireCenter + offset * height, Config.MOBILE_BUTTON_SIZE * height)
-		end
+		place(name, fireCenter + offset * height, size, viewport)
+	end
+	for name, offset in Config.MOBILE_JUMP_OFFSETS do
+		place(name, jumpCenter + offset * height, size, viewport)
 	end
 	for name, position in Config.MOBILE_TOP_BUTTONS do
 		if buttons[name] then
-			place(buttons[name], Vector2.new(position.X * viewport.X, position.Y * height), Config.MOBILE_SMALL_BUTTON_SIZE * height)
+			place(name, Vector2.new(position.X * viewport.X, position.Y * height), Config.MOBILE_SMALL_BUTTON_SIZE * height, viewport)
 		end
 	end
-	return buttons
 end
 
-local function highlight(buttons)
-	if buttons.Ads then
-		buttons.Ads.BackgroundColor3 = if InputController.isAdsHeld() then ACTIVE_COLOR else BUTTON_COLOR
-	end
-	if buttons.Crouch then
-		buttons.Crouch.BackgroundColor3 = if InputController.isCrouching() then ACTIVE_COLOR else BUTTON_COLOR
+-- Pressed buttons shrink slightly; toggled-on Ads and Crouch turn blue.
+local function feedback()
+	for name, entry in buttons do
+		entry.scale.Scale = if InputController.isTouchButtonHeld(name) then PRESSED_SCALE else 1
+		local toggle = TOGGLES[name]
+		if toggle then
+			entry.button.BackgroundColor3 = if toggle() then ACTIVE_COLOR else BUTTON_COLOR
+		end
 	end
 end
 
@@ -169,7 +152,9 @@ local function updateAutoFire()
 end
 
 local function update()
-	if not InputController.isTouchMode() then
+	local touchMode = InputController.isTouchMode()
+	gui.Enabled = touchMode
+	if not touchMode then
 		layoutKey = nil
 		InputController.setAutoFire(false)
 		return
@@ -184,21 +169,13 @@ local function update()
 		jumpSize = FALLBACK_JUMP.size * viewport.Y
 		jumpCenter = viewport + FALLBACK_JUMP.center * viewport.Y
 	end
-	-- Re-layout when the screen or the Jump button moves (rotation, resize, respawn), or when Roblox
-	-- has created (or re-created) a button since the last layout.
+	-- Re-layout when the screen or the Jump button moves (rotation, resize, respawn).
 	local key = string.format("%d,%d,%d,%d,%d", viewport.X, viewport.Y, jumpCenter.X, jumpCenter.Y, jumpSize)
-	local buttons = getButtons()
-	local complete = true
-	for name in InputController.TouchActions do
-		if not buttons[name] or not styled[buttons[name]] then
-			complete = false
-		end
-	end
-	if key ~= layoutKey or not complete then
-		buttons = layout(viewport, jumpCenter, jumpSize)
+	if key ~= layoutKey then
+		layout(viewport, jumpCenter, jumpSize)
 		layoutKey = key
 	end
-	highlight(buttons)
+	feedback()
 	updateAutoFire()
 end
 
@@ -212,10 +189,16 @@ function MobileControls.isAutoFire()
 end
 
 function MobileControls.Start()
-	InputController.TouchModeChanged:Connect(function()
-		layoutKey = nil
-		table.clear(styled)
-	end)
+	gui = Instance.new("ScreenGui")
+	gui.Name = "MobileControls"
+	gui.IgnoreGuiInset = true -- positions are real screen pixels
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 2
+	gui.Enabled = false
+	for _, name in InputController.TOUCH_BUTTONS do
+		buildButton(name)
+	end
+	gui.Parent = player:WaitForChild("PlayerGui")
 	RunService.RenderStepped:Connect(update)
 end
 

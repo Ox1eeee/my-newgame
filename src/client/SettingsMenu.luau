@@ -222,6 +222,12 @@ local function build()
 	gearAspect.DominantAxis = Enum.DominantAxis.Height
 	gearAspect.Parent = gearButton
 	corner(gearButton, UDim.new(0.5, 0))
+	local gearOutline = Instance.new("UIStroke")
+	gearOutline.Color = Color3.new(1, 1, 1)
+	gearOutline.Transparency = 0.4
+	gearOutline.Thickness = 2
+	gearOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	gearOutline.Parent = gearButton
 	gearButton.Activated:Connect(function()
 		setOpen(not open)
 	end)
