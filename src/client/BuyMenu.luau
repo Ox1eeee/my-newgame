@@ -10,7 +10,6 @@ local Weapons = require(Shared:WaitForChild("Weapons"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local CameraController = require(script.Parent:WaitForChild("CameraController"))
-local SettingsMenu = require(script.Parent:WaitForChild("SettingsMenu"))
 
 local BuyMenu = {}
 
@@ -101,7 +100,7 @@ local function setOpen(value)
 	end
 	open = value
 	gui.Enabled = value
-	CameraController.setCursorFree(value or SettingsMenu.isOpen())
+	CameraController.setCursorFree(value, "buy")
 	if value then
 		refresh()
 	end

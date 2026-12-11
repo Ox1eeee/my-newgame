@@ -23,7 +23,7 @@ local recoilPitch = 0 -- degrees, added on top of pitch (phase 5)
 local recoilYaw = 0
 local sensitivity = { mouse = Config.SENS_DEFAULT, touch = Config.SENS_DEFAULT } -- per look source
 local baseFov = Config.FOV_DEFAULT -- the settings menu FOV; ADS zooms relative to the weapon's adsFov
-local cursorFree = false -- the settings menu is open
+local cursorOwners = {} -- menus that need a free mouse: { [owner] = true } (settings, buy menu)
 local fovValue = Instance.new("NumberValue") -- tweened by setFov
 fovValue.Value = Config.FOV_DEFAULT
 local fovTween = nil
@@ -36,7 +36,7 @@ local spectateModel = nil -- a teammate's character or test bot to watch in firs
 local spectateParts = {}
 
 local function onLookDelta(delta, source)
-	if GuiService.MenuIsOpen or cursorFree then
+	if GuiService.MenuIsOpen or next(cursorOwners) ~= nil then
 		return
 	end
 	local perPixel = if source == "touch" then Config.LOOK_DEGREES_PER_PIXEL_TOUCH else Config.LOOK_DEGREES_PER_PIXEL_PC
@@ -78,7 +78,7 @@ local function update(deltaTime)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = fovValue.Value
-	if GuiService.MenuIsOpen or cursorFree then
+	if GuiService.MenuIsOpen or next(cursorOwners) ~= nil then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
 	else
@@ -204,13 +204,13 @@ function CameraController.getBaseFov()
 	return baseFov
 end
 
--- Frees the mouse and stops looking (settings menu open).
-function CameraController.setCursorFree(free)
-	cursorFree = free
+-- Frees the mouse and stops looking while any owner (a menu name, default "settings") wants it free.
+function CameraController.setCursorFree(free, owner)
+	cursorOwners[owner or "settings"] = if free then true else nil
 end
 
 function CameraController.isCursorFree()
-	return cursorFree
+	return next(cursorOwners) ~= nil
 end
 
 function CameraController.setCrouched(value)
