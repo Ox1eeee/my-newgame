@@ -225,6 +225,11 @@ function RoundService.run(match, api)
 	if #match.players == 0 then
 		return nil
 	end
+	for _, team in TEAMS do
+		if match.score[team] >= Config.ROUNDS_TO_WIN then
+			return team -- already clinched; a later forfeit doesn't take it away
+		end
+	end
 	local forfeit = forfeitWinner(match)
 	if forfeit then
 		return forfeit
