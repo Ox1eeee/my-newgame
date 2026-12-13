@@ -12,11 +12,13 @@ local Utils = require(Shared:WaitForChild("Utils"))
 local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
+local Security = require(script.Parent:WaitForChild("Security"))
 
 local WeaponService = {}
 
 local ZONE_PRIORITY = { head = 3, body = 2, limb = 1 }
 local BACKSTAB_DOT = 0 -- set in Start from the knife's backstab cone
+local MELEE_ORIGIN_SLACK = 0.5 -- studs beyond the crouch camera drop a knife swing may start from the head
 
 local random = Random.new()
 local fireLimiter = Utils.createRateLimiter(Config.MAX_FIRE_REQUESTS_PER_SECOND)
@@ -299,14 +301,18 @@ local function onFireRequest(player, origin, direction, clientTime)
 	local state = PlayerState.get(player)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
-	if not state or not state.alive or not head then
+	if not state or not state.alive or not head or Security.isShotBlocked(player) then
 		return
 	end
 	if math.abs(direction.Magnitude - 1) > Config.DIRECTION_UNIT_TOLERANCE then
 		return
 	end
-	if (origin - head.Position).Magnitude > Config.FIRE_ORIGIN_MAX_DISTANCE then
+	local fromHead = origin - head.Position
+	if fromHead.Magnitude > Config.FIRE_ORIGIN_MAX_DISTANCE then
 		return
+	end
+	if fromHead.Magnitude > 1e-3 and workspace:Raycast(head.Position, fromHead, buildRaycastParams(player)) then
+		return -- the claimed origin is behind a wall (shooting through cover)
 	end
 	if not DamageService.canShoot(player) then
 		return
@@ -325,7 +331,10 @@ local function onFireRequest(player, origin, direction, clientTime)
 
 	if weapon.melee then
 		rt.lastFire = now
-		fireMelee(player, weapon, origin, direction.Unit)
+		-- The camera (crouch drop included) is the swing origin; anything farther from the head is clamped to the
+		-- head so the knife's reach can't be stretched.
+		local meleeOrigin = if fromHead.Magnitude <= Config.CROUCH_CAMERA_DROP + MELEE_ORIGIN_SLACK then origin else head.Position
+		fireMelee(player, weapon, meleeOrigin, direction.Unit)
 		return
 	end
 

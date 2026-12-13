@@ -196,6 +196,12 @@ Config.ASSIST_WINDOW = 8
 Config.MAX_FIRE_REQUESTS_PER_SECOND = 30
 Config.MAX_OTHER_REQUESTS_PER_SECOND = 10
 
+-- Server speed check (Security)
+Config.SPEED_CHECK_MULTIPLIER = 1.5 -- x the fastest legal walk speed (WALK_SPEED x the highest moveSpeedMult)
+Config.SPEED_CHECK_GRACE = 1 -- seconds above the limit before the character is put back
+Config.SPEED_CHECK_SHOT_BLOCK = 2 -- seconds its shots are ignored afterwards
+Config.SPEED_CHECK_INTERVAL = 0.1 -- seconds between position samples
+
 -- DM player limits come from the DM_* values so they are only written once.
 for _, mode in Config.Modes do
 	if mode.freeForAll then
