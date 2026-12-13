@@ -12,6 +12,7 @@ local Utils = require(Shared:WaitForChild("Utils"))
 local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
+local Security = require(script.Parent:WaitForChild("Security"))
 
 local WeaponService = {}
 
@@ -299,14 +300,18 @@ local function onFireRequest(player, origin, direction, clientTime)
 	local state = PlayerState.get(player)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
-	if not state or not state.alive or not head then
+	if not state or not state.alive or not head or Security.isShotBlocked(player) then
 		return
 	end
 	if math.abs(direction.Magnitude - 1) > Config.DIRECTION_UNIT_TOLERANCE then
 		return
 	end
-	if (origin - head.Position).Magnitude > Config.FIRE_ORIGIN_MAX_DISTANCE then
+	local fromHead = origin - head.Position
+	if fromHead.Magnitude > Config.FIRE_ORIGIN_MAX_DISTANCE then
 		return
+	end
+	if fromHead.Magnitude > 1e-3 and workspace:Raycast(head.Position, fromHead, buildRaycastParams(player)) then
+		return -- the claimed origin is behind a wall (shooting through cover)
 	end
 	if not DamageService.canShoot(player) then
 		return
@@ -325,7 +330,7 @@ local function onFireRequest(player, origin, direction, clientTime)
 
 	if weapon.melee then
 		rt.lastFire = now
-		fireMelee(player, weapon, origin, direction.Unit)
+		fireMelee(player, weapon, head.Position, direction.Unit) -- melee reach is measured from the real head
 		return
 	end
 
