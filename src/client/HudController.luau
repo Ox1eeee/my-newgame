@@ -256,19 +256,21 @@ local function refreshTop()
 	if round.mode == "dm" then
 		ui.blueScore.Text, ui.scoreColon.Text, ui.orangeScore.Text = "", "", ""
 		ui.blueScore.Size = UDim2.fromScale(0.94, 0.36)
-		ui.blueScore.Text = "DEATHMATCH"
 		ui.blueScore.TextColor3 = TEXT
 		ui.blueScore.TextXAlignment = Enum.TextXAlignment.Center
-		local leader = nil
-		for _, row in (score and score.players or {}) do
-			if not leader or row.kills > leader.kills then
-				leader = row
+		-- Your kill target progress ("12 / 30") on top, then the timer and the leader.
+		local players = score and score.players or {}
+		local leader, you = players[1], nil -- the server sends Deathmatch rows in ranking order
+		for _, row in players do
+			if row.isYou then
+				you = row
 			end
 		end
+		ui.blueScore.Text = string.format("%d / %d", you and you.kills or 0, Config.DM_KILL_TARGET)
 		ui.roundText.Text = timeLeft
 		ui.bluePips.Visible, ui.orangePips.Visible = false, false
 		if leader then
-			ui.roundText.Text = string.format("%s   %s %d/%d", timeLeft, leader.name, leader.kills, score.killTarget)
+			ui.roundText.Text = string.format("%s   1st: %s %d", timeLeft, leader.name, leader.kills)
 		end
 		return
 	end

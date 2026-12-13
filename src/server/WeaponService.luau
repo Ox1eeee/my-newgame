@@ -321,6 +321,7 @@ local function onFireRequest(player, origin, direction, clientTime)
 	if now - rt.lastFire < interval * Config.FIRE_INTERVAL_TOLERANCE then
 		return
 	end
+	DamageService.endProtection(player) -- firing ends Deathmatch spawn protection
 
 	if weapon.melee then
 		rt.lastFire = now

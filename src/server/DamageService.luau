@@ -52,6 +52,36 @@ function DamageService.getBotModels(team)
 	return models
 end
 
+-- Deathmatch spawn protection: invulnerable for `duration` seconds with a visible ForceField, ended early by firing.
+function DamageService.protect(player, duration)
+	local state = PlayerState.get(player)
+	local character = player.Character
+	if not state or not character then
+		return
+	end
+	state.protectedUntil = os.clock() + duration
+	local shield = Instance.new("ForceField")
+	shield.Name = "SpawnShield"
+	shield.Visible = true
+	shield.Parent = character
+	task.delay(duration, function()
+		if shield.Parent then
+			shield:Destroy()
+		end
+	end)
+end
+
+function DamageService.endProtection(player)
+	local state = PlayerState.get(player)
+	if state and state.protectedUntil > 0 then
+		state.protectedUntil = 0
+		local shield = player.Character and player.Character:FindFirstChild("SpawnShield")
+		if shield then
+			shield:Destroy()
+		end
+	end
+end
+
 -- Can this player shoot at all right now? Lobby: yes (range). Match: only while player damage is on.
 function DamageService.canShoot(player)
 	local state = PlayerState.get(player)
@@ -85,7 +115,7 @@ function DamageService.canDamage(attacker, target)
 	if attackerState.team ~= nil and attackerState.team == victimState.team then
 		return false -- no friendly fire
 	end
-	return true
+	return os.clock() >= victimState.protectedUntil
 end
 
 local function damageFromRecent(entries, now)
@@ -117,10 +147,18 @@ local function payKillReward(attacker, attackerState)
 	end
 end
 
+-- Deathmatch: remembers when a player first reached DM_KILL_TARGET, so the first to get there wins.
+local function countKill(attackerState)
+	attackerState.kills += 1
+	if attackerState.team == nil and attackerState.kills >= Config.DM_KILL_TARGET and not attackerState.reachedTargetAt then
+		attackerState.reachedTargetAt = os.clock()
+	end
+end
+
 local function onKill(attacker, victim, weaponId, headshot)
 	local attackerState = PlayerState.get(attacker)
 	local victimState = PlayerState.get(victim)
-	attackerState.kills += 1
+	countKill(attackerState)
 	payKillReward(attacker, attackerState)
 	victimState.deaths += 1
 
@@ -180,7 +218,7 @@ function DamageService.applyHit(attacker, target, damage, zone, weaponId)
 		attackerState.damageDealtThisRound += damage
 		local killed = bot.takeDamage(damage) <= 0
 		if killed then
-			attackerState.kills += 1
+			countKill(attackerState)
 			payKillReward(attacker, attackerState)
 			Remotes.get("KillFeed"):FireAllClients({
 				killer = attacker.Name,

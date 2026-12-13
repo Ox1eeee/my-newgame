@@ -81,7 +81,7 @@ function TestBots.spawn(name, team, spawnCFrame)
 		if bot.health <= 0 then
 			bot.alive = false
 			bot.deaths += 1
-			model.Parent = nil -- stays down until TestBots.reset (next round) or the match ends
+			model.Parent = nil -- stays down until TestBots.reset (next round / DM respawn) or the match ends
 		end
 		return bot.health
 	end
@@ -91,8 +91,9 @@ function TestBots.spawn(name, team, spawnCFrame)
 	return bot
 end
 
--- Puts a bot back at its spawn with full health (round Setup).
-function TestBots.reset(bot)
+-- Puts a bot back at its spawn (or a new spawnCFrame) with full health (round Setup, Deathmatch respawn).
+function TestBots.reset(bot, spawnCFrame)
+	bot.spawnCFrame = spawnCFrame or bot.spawnCFrame
 	bot.health = Config.TEST_BOT_HEALTH
 	bot.alive = true
 	bot.model:SetAttribute("Health", bot.health)

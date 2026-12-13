@@ -33,6 +33,8 @@ local function newState()
 		recentDamagers = {}, -- [attacker Player] = { { time, amount }, ... }
 		crouching = false,
 		ads = false,
+		dmChoice = table.clone(Config.DM_DEFAULT_LOADOUT), -- Deathmatch loadout for the next spawn (kept between matches)
+		protectedUntil = 0, -- Deathmatch spawn protection (os.clock time)
 	}
 end
 

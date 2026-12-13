@@ -46,7 +46,7 @@ local function onCharacterAdded(player, character)
 	humanoid.Died:Connect(function()
 		local diedState = PlayerState.get(player)
 		local inMatch = diedState ~= nil and diedState.inMatch and matchRespawn ~= nil
-		task.delay(if inMatch then Config.MATCH_RESPAWN_DELAY else Config.LOBBY_RESPAWN_DELAY, function()
+		task.delay(if inMatch then Config.DM_RESPAWN else Config.LOBBY_RESPAWN_DELAY, function()
 			if player.Parent ~= Players or player.Character ~= character then
 				return
 			end
@@ -93,7 +93,7 @@ function SpawnService.spawnAtDMSpawn(player, index)
 	return true
 end
 
--- MatchService registers how dead match players respawn (Phase 8 placeholder until rounds exist).
+-- MatchService registers how dead match players respawn (Deathmatch only; team modes wait for the next round).
 function SpawnService.setMatchRespawnHandler(handler)
 	matchRespawn = handler
 end
