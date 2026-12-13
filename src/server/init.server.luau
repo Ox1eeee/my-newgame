@@ -36,4 +36,8 @@ for _, name in MODULE_ORDER do
 	end
 end
 
+if Config.TESTING_MODE then
+	require(Shared:WaitForChild("WeaponModels")).report(Config.WEAPON_MODEL_MAX_PARTS)
+end
+
 print(string.format("[%s] server started", Config.GAME_TITLE))

@@ -30,6 +30,7 @@ InputController.LeaveQueuePressed = Utils.createSignal() -- PC: the mouse is loc
 InputController.SpectateCycle = Utils.createSignal() -- (direction: -1 | 1) Left / Right arrows while spectating
 InputController.TouchModeChanged = Utils.createSignal() -- (touchMode: boolean) after the touch buttons are bound / unbound
 InputController.DebugCycleWeapons = Utils.createSignal() -- TESTING_MODE only
+InputController.DebugGunGallery = Utils.createSignal() -- TESTING_MODE only
 
 -- PC bindings (docs/DESIGN.md section 6).
 local CROUCH_KEYS = { [Enum.KeyCode.C] = true, [Enum.KeyCode.LeftControl] = true }
@@ -155,6 +156,8 @@ local function onInputBegan(input, gameProcessed)
 			Remotes.get("DebugTeleport"):FireServer()
 		elseif input.KeyCode == Config.DEBUG_KEY_CYCLE_WEAPONS then
 			InputController.DebugCycleWeapons:Fire()
+		elseif input.KeyCode == Config.DEBUG_KEY_GUN_GALLERY then
+			InputController.DebugGunGallery:Fire()
 		end
 	end
 	if gameProcessed then
