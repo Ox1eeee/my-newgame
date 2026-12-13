@@ -9,6 +9,16 @@ local rgb = Color3.fromRGB
 FoundryMap.ORANGE_TINT = rgb(240, 140, 50) -- teamTint parts on the Orange half
 FoundryMap.HAZARD_COLORS = { rgb(255, 200, 40), rgb(30, 30, 30) }
 
+-- The brief asks for CorrugatedMetal containers; Roblox may not have that material, so fall back to Metal
+-- instead of erroring at startup.
+local function materialOr(name, fallback)
+	local ok, material = pcall(function()
+		return (Enum.Material :: any)[name]
+	end)
+	return if ok and material then material else fallback
+end
+local CONTAINER_MATERIAL = materialOr("CorrugatedMetal", Enum.Material.Metal)
+
 -- style = { material, color }. decor = no collision, no queries.
 local STYLES = {
 	Floor = { Enum.Material.Concrete, rgb(138, 140, 146) },
@@ -22,8 +32,8 @@ local STYLES = {
 	FurnaceWall = { Enum.Material.Brick, rgb(150, 76, 58) },
 	DarkMetal = { Enum.Material.Metal, rgb(60, 62, 70) }, -- furnace roof, spawn room roofs
 	Barrel = { Enum.Material.Metal, rgb(190, 60, 50) },
-	ContainerRed = { Enum.Material.CorrugatedMetal, rgb(196, 84, 66) },
-	ContainerTeal = { Enum.Material.CorrugatedMetal, rgb(74, 140, 150) },
+	ContainerRed = { CONTAINER_MATERIAL, rgb(196, 84, 66) },
+	ContainerTeal = { CONTAINER_MATERIAL, rgb(74, 140, 150) },
 	FurnaceFloor = { Enum.Material.Slate, rgb(66, 56, 52) },
 	Glow = { Enum.Material.Neon, rgb(255, 140, 40) },
 	TeamFloor = { Enum.Material.SmoothPlastic, nil }, -- teamTint
