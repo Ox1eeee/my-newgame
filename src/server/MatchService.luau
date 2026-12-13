@@ -308,9 +308,11 @@ local function returnToLobby(player)
 	end
 end
 
--- QueueRequest("again") from the result screen: only during MatchEnd, only for players of this match.
+-- QueueRequest("again") from the result screen: only during MatchEnd, only for players of this match who have not
+-- been sent back to the lobby yet (returnToLobby clears inMatch before choosing the spawn).
 function MatchService.requestRequeue(player)
-	if state == "MatchEnd" and match and table.find(match.players, player) then
+	local playerState = PlayerState.get(player)
+	if state == "MatchEnd" and match and table.find(match.players, player) and playerState and playerState.inMatch then
 		match.requeue[player] = true
 	end
 end
