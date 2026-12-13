@@ -10,6 +10,8 @@ Config.TESTING_MODE = false
 Config.TEST_BOT_HEALTH = 100
 Config.DEBUG_KEY_CYCLE_WEAPONS = Enum.KeyCode.F5
 Config.DEBUG_KEY_TOGGLE_LOBBY_ARENA = Enum.KeyCode.F9
+Config.DEBUG_KEY_GUN_GALLERY = Enum.KeyCode.F10 -- shows / hides the Gun Gallery (lobby only)
+Config.WEAPON_MODEL_MAX_PARTS = 25 -- ModelReport warns above this
 
 -- Server
 Config.MAX_PLAYERS = 10

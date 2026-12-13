@@ -22,6 +22,8 @@ local MODULE_ORDER = {
 	"SettingsMenu",
 	"SpectateController",
 	"QueueUI",
+	"GunGallery",
+	"NudgeTool",
 }
 
 local modules = {}

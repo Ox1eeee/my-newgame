@@ -1,99 +1,160 @@
--- WeaponModels: builds a simple Part model for each weapon (Handle, Barrel or Blade, and a Muzzle Attachment).
--- The server welds the equipped one to a character's RightHand; the client ViewModel reuses it.
+-- WeaponModels: builds each weapon Model from WeaponDesigns (docs/ART_GUNS.md). One template per weapon is built
+-- on first use and cached; build() returns clones. The Handle (the grip) is the PrimaryPart and the model pivot
+-- sits at the Handle center with no tilt, so PivotTo places the grip even though the Handle itself is tilted.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local WeaponDesigns = require(Shared:WaitForChild("WeaponDesigns"))
+
 local WeaponModels = {}
 
 local GRIP_OFFSET = CFrame.new(0, -0.35, -0.3) -- Handle position relative to the RightHand
+local NO_SHADOW_BELOW = 0.25 -- parts with any dimension under this cast no shadow
+local CYLINDER_TO_Z = CFrame.Angles(0, math.rad(90), 0) -- Roblox cylinders point along X
 
-local DARK = Color3.fromRGB(45, 48, 56)
-local MID = Color3.fromRGB(90, 96, 110)
-local ACCENT = Color3.fromRGB(80, 200, 255)
-local BLADE = Color3.fromRGB(210, 215, 225)
+local templates = {} -- [weaponId] = Model
+local bounds = {} -- [weaponId] = { cframe, size }
 
--- body = Handle size (Z is the length, barrel points along -Z); barrel = barrel size; extra = optional top part.
-local SPECS = {
-	Pistol = { body = Vector3.new(0.3, 0.6, 0.9), barrel = Vector3.new(0.22, 0.22, 0.5), color = DARK },
-	HeavyPistol = { body = Vector3.new(0.35, 0.7, 1.1), barrel = Vector3.new(0.28, 0.28, 0.6), color = MID },
-	SMG = { body = Vector3.new(0.35, 0.7, 1.5), barrel = Vector3.new(0.22, 0.22, 0.6), color = DARK },
-	Shotgun = { body = Vector3.new(0.4, 0.55, 2.4), barrel = Vector3.new(0.3, 0.3, 1.1), color = MID },
-	AssaultRifle = { body = Vector3.new(0.35, 0.7, 2.2), barrel = Vector3.new(0.2, 0.2, 0.9), color = DARK },
-	SniperRifle = {
-		body = Vector3.new(0.35, 0.6, 2.8),
-		barrel = Vector3.new(0.2, 0.2, 1.6),
-		extra = Vector3.new(0.3, 0.3, 1.0), -- scope
-		color = MID,
-	},
-	Knife = { body = Vector3.new(0.25, 0.3, 0.6), blade = Vector3.new(0.08, 0.3, 1.1), color = DARK },
-}
-
-local function makePart(name, size, cframe, color, parent)
+-- A cylinder Part pointing along Z.
+local function makeCylinderZ(diameter, length)
 	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.CFrame = cframe
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(length, diameter, diameter)
+	return part, CYLINDER_TO_Z
+end
+
+local function makePart(spec)
+	local part, rotation
+	if spec.cylinder then
+		part, rotation = makeCylinderZ(spec.diameter, spec.length)
+	else
+		part, rotation = Instance.new("Part"), CFrame.Angles(math.rad(spec.rotX or 0), 0, 0)
+		part.Size = spec.size
+	end
+	part.Name = spec.name
+	part.CFrame = CFrame.new(spec.position) * rotation
+	part.Color = WeaponDesigns.Palette[spec.color]
+	part.Material = WeaponDesigns.Materials[spec.material]
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Anchored = false
 	part.Massless = true
 	part.CanCollide = false
 	part.CanQuery = false -- bullets never hit weapon models
 	part.CanTouch = false
-	part.Parent = parent
+	local size = part.Size
+	part.CastShadow = math.min(size.X, size.Y, size.Z) >= NO_SHADOW_BELOW
 	return part
 end
 
-local function weld(a, b)
-	local constraint = Instance.new("WeldConstraint")
-	constraint.Part0 = a
-	constraint.Part1 = b
-	constraint.Parent = a
-end
-
--- A new, unparented Model for the weapon id, or nil for an unknown id.
-function WeaponModels.build(weaponId)
-	local spec = SPECS[weaponId]
-	if not spec then
+local function buildTemplate(weaponId)
+	local design = WeaponDesigns.Weapons[weaponId]
+	if not design then
 		return nil
 	end
 	local model = Instance.new("Model")
 	model.Name = "Weapon_" .. weaponId
-
-	local handle = makePart("Handle", spec.body, CFrame.identity, spec.color, model)
-	model.PrimaryPart = handle
-
-	local front = spec.barrel or spec.blade
-	local frontName = if spec.blade then "Blade" else "Barrel"
-	local frontColor = if spec.blade then BLADE else spec.color
-	local frontPart = makePart(
-		frontName,
-		front,
-		CFrame.new(0, spec.body.Y / 4, -(spec.body.Z + front.Z) / 2),
-		frontColor,
-		model
-	)
-	weld(handle, frontPart)
-
-	if spec.extra then
-		local extra = makePart("Scope", spec.extra, CFrame.new(0, (spec.body.Y + spec.extra.Y) / 2, 0), ACCENT, model)
-		weld(handle, extra)
+	local handle
+	for _, spec in design.parts do
+		local part = makePart(spec)
+		if spec.name == "Handle" then
+			handle = part
+		end
+		part.Parent = model
 	end
-
-	local muzzle = Instance.new("Attachment")
-	muzzle.Name = "Muzzle"
-	muzzle.Position = Vector3.new(0, 0, -front.Z / 2)
-	muzzle.Parent = frontPart
-
+	assert(handle, "WeaponDesigns." .. weaponId .. " has no Handle")
+	model.PrimaryPart = handle
+	handle.PivotOffset = handle.CFrame:Inverse() -- pivot = model origin, untilted
+	for _, part in model:GetChildren() do
+		if part ~= handle then
+			local constraint = Instance.new("WeldConstraint")
+			constraint.Part0 = handle
+			constraint.Part1 = part
+			constraint.Parent = part
+		end
+	end
+	for name, position in design.attachments do
+		local attachment = Instance.new("Attachment")
+		attachment.Name = name
+		attachment.CFrame = handle.CFrame:ToObjectSpace(CFrame.new(position))
+		attachment.Parent = handle
+	end
+	local cframe, size = model:GetBoundingBox()
+	bounds[weaponId] = { cframe = cframe, size = size }
 	return model
+end
+
+local function getTemplate(weaponId)
+	if templates[weaponId] == nil then
+		templates[weaponId] = buildTemplate(weaponId) or false
+	end
+	return templates[weaponId] or nil
+end
+
+-- A new, unparented Model for the weapon id, or nil for an unknown id. mode is "view", "world" or "icon"
+-- (identical geometry for now).
+function WeaponModels.build(weaponId, mode)
+	local _ = mode
+	local template = getTemplate(weaponId)
+	return template and template:Clone()
+end
+
+-- The weapon's accent Color3 (white for an unknown id).
+function WeaponModels.getAccent(weaponId)
+	local design = WeaponDesigns.Weapons[weaponId]
+	return if design then WeaponDesigns.Palette[design.accent] else Color3.new(1, 1, 1)
+end
+
+-- The bounding box of the weapon in model space: (cframe, size), or nil for an unknown id.
+function WeaponModels.getBounds(weaponId)
+	if not getTemplate(weaponId) then
+		return nil
+	end
+	local box = bounds[weaponId]
+	return box.cframe, box.size
 end
 
 -- Moves the model into the hand and welds it there. Parent the model to the character afterwards.
 function WeaponModels.attachToHand(model, hand)
 	model:PivotTo(hand.CFrame * GRIP_OFFSET)
-	weld(model.PrimaryPart, hand) -- parented to the Handle, so it is destroyed with the model
+	local constraint = Instance.new("WeldConstraint")
+	constraint.Part0 = model.PrimaryPart
+	constraint.Part1 = hand
+	constraint.Parent = model.PrimaryPart -- destroyed with the model
 end
 
 -- The Muzzle attachment of a built model, or nil.
 function WeaponModels.getMuzzle(model)
 	return model and model:FindFirstChild("Muzzle", true)
+end
+
+-- TESTING_MODE ModelReport: part count, bounding box size and muzzle position of every weapon.
+function WeaponModels.report(maxParts)
+	for _, weaponId in WeaponDesigns.Order do
+		local model = getTemplate(weaponId)
+		local count = 0
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				count += 1
+			end
+		end
+		local _, size = WeaponModels.getBounds(weaponId)
+		local muzzle = WeaponDesigns.Weapons[weaponId].attachments.Muzzle
+		local line = string.format(
+			"[ModelReport] %-12s parts %2d  size (%.2f, %.2f, %.2f)  muzzle %s",
+			weaponId,
+			count,
+			size.X,
+			size.Y,
+			size.Z,
+			if muzzle then string.format("(%.2f, %.2f, %.2f)", muzzle.X, muzzle.Y, muzzle.Z) else "none"
+		)
+		if count > maxParts then
+			warn(line .. string.format("  OVER %d PARTS", maxParts))
+		else
+			print(line)
+		end
+	end
 end
 
 return WeaponModels

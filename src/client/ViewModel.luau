@@ -88,8 +88,7 @@ local function build(weapon)
 		return
 	end
 	model:ScaleTo(Config.VIEWMODEL_SCALE)
-	local handle = model.PrimaryPart
-	local root = handle.CFrame
+	local root = model:GetPivot() -- the untilted grip; the Handle part itself is tilted
 
 	folder = Instance.new("Model")
 	folder.Name = "ViewModel"
