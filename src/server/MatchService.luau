@@ -236,6 +236,7 @@ local function prepare(player, team, index)
 	playerState.inMatch = true
 	playerState.team = team
 	playerState.kills, playerState.deaths, playerState.assists = 0, 0, 0
+	playerState.reachedTargetAt = nil
 	playerState.damageDealtThisRound = 0
 	playerState.recentDamagers = {}
 	playerState.infiniteAmmo = false

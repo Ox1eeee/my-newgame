@@ -147,10 +147,18 @@ local function payKillReward(attacker, attackerState)
 	end
 end
 
+-- Deathmatch: remembers when a player first reached DM_KILL_TARGET, so the first to get there wins.
+local function countKill(attackerState)
+	attackerState.kills += 1
+	if attackerState.team == nil and attackerState.kills >= Config.DM_KILL_TARGET and not attackerState.reachedTargetAt then
+		attackerState.reachedTargetAt = os.clock()
+	end
+end
+
 local function onKill(attacker, victim, weaponId, headshot)
 	local attackerState = PlayerState.get(attacker)
 	local victimState = PlayerState.get(victim)
-	attackerState.kills += 1
+	countKill(attackerState)
 	payKillReward(attacker, attackerState)
 	victimState.deaths += 1
 
@@ -210,7 +218,7 @@ function DamageService.applyHit(attacker, target, damage, zone, weaponId)
 		attackerState.damageDealtThisRound += damage
 		local killed = bot.takeDamage(damage) <= 0
 		if killed then
-			attackerState.kills += 1
+			countKill(attackerState)
 			payKillReward(attacker, attackerState)
 			Remotes.get("KillFeed"):FireAllClients({
 				killer = attacker.Name,

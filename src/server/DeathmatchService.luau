@@ -78,19 +78,28 @@ function DeathmatchService.respawn(match, player)
 	end
 end
 
--- Everyone sorted by kills, then damage dealt (the time-limit tiebreak). { name, kills, damage }.
+-- Everyone ranked: whoever reached DM_KILL_TARGET first, then kills, then damage dealt (the time-limit tiebreak).
+-- { name, kills, damage, reachedAt }.
 function DeathmatchService.ranking(match)
 	local rows = {}
 	for _, player in match.players do
 		local state = PlayerState.get(player)
 		if state then
-			table.insert(rows, { name = player.Name, kills = state.kills, damage = state.damageDealtThisRound })
+			table.insert(rows, {
+				name = player.Name,
+				kills = state.kills,
+				damage = state.damageDealtThisRound,
+				reachedAt = state.reachedTargetAt or math.huge,
+			})
 		end
 	end
 	for _, bot in match.bots do
-		table.insert(rows, { name = bot.name, kills = bot.kills, damage = 0 })
+		table.insert(rows, { name = bot.name, kills = bot.kills, damage = 0, reachedAt = math.huge })
 	end
 	table.sort(rows, function(a, b)
+		if a.reachedAt ~= b.reachedAt then
+			return a.reachedAt < b.reachedAt
+		end
 		if a.kills ~= b.kills then
 			return a.kills > b.kills
 		end
