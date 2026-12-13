@@ -11,6 +11,7 @@ local Utils = require(Shared:WaitForChild("Utils"))
 local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 local ArenaService = require(script.Parent:WaitForChild("ArenaService"))
 local SpawnService = require(script.Parent:WaitForChild("SpawnService"))
+local LobbyService = require(script.Parent:WaitForChild("LobbyService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
 local TestBots = require(script.Parent:WaitForChild("TestBots"))
 local RoundService = require(script.Parent:WaitForChild("RoundService"))
@@ -153,11 +154,34 @@ local function sendScore()
 	MatchService.sendScoreboard(scoreHeader(), scoreEntries())
 end
 
--- MatchResult: the final scoreboard plus the winner ("Blue" / "Orange", the DM winner's name, or nil) and how long
--- it shows. Deathmatch adds the top 3 as podium = { { name, kills } }.
+-- Team-match MVP: most kills, then fewest deaths, then name. { name, kills, deaths, assists } or nil.
+local function teamMvp(entries)
+	local best = nil
+	for _, entry in entries do
+		if
+			not best
+			or entry.kills > best.kills
+			or (entry.kills == best.kills and entry.deaths < best.deaths)
+			or (entry.kills == best.kills and entry.deaths == best.deaths and entry.name < best.name)
+		then
+			best = entry
+		end
+	end
+	return best and { name = best.name, kills = best.kills, deaths = best.deaths, assists = best.assists }
+end
+
+-- MatchResult: the final scoreboard plus the winner ("Blue" / "Orange", the DM winner's name, or nil), how long it
+-- shows (duration, endsAt) and the mode for "Queue again". Team modes add mvp; Deathmatch adds the top 3 as
+-- podium = { { name, kills } }.
 local function sendResult(winner)
 	local header = scoreHeader()
+	local entries = scoreEntries()
 	header.winner = winner
+	header.modeName = match.mode.displayName
+	header.endsAt = workspace:GetServerTimeNow() + Config.MATCH_END
+	if not match.mode.freeForAll then
+		header.mvp = teamMvp(entries)
+	end
 	if match.mode.freeForAll then
 		header.podium = {}
 		for place, entry in DeathmatchService.ranking(match) do
@@ -168,7 +192,7 @@ local function sendResult(winner)
 		end
 	end
 	header.duration = Config.MATCH_END
-	MatchService.sendScoreboard(header, scoreEntries(), "MatchResult")
+	MatchService.sendScoreboard(header, entries, "MatchResult")
 end
 
 local function matchTitle(mode)
@@ -242,15 +266,10 @@ local function waitPhase(duration, stop)
 end
 
 local function prepare(player, team, index)
+	PlayerState.resetMatchState(player)
 	local playerState = PlayerState.get(player)
 	playerState.inMatch = true
 	playerState.team = team
-	playerState.kills, playerState.deaths, playerState.assists = 0, 0, 0
-	playerState.reachedTargetAt = nil
-	playerState.damageDealtThisRound = 0
-	playerState.recentDamagers = {}
-	playerState.infiniteAmmo = false
-	PlayerState.set(player, "credits", Config.STARTING_CREDITS)
 	if team then
 		playerState.loadout = table.clone(Config.MATCH_LOADOUT)
 		for _, weaponId in playerState.loadout do
@@ -265,17 +284,36 @@ local function prepare(player, team, index)
 	match.spawnIndex[player] = index
 end
 
-local function returnToLobby(player)
-	local playerState = PlayerState.get(player)
-	if playerState then
-		playerState.inMatch = false
-		playerState.team = nil
-		PlayerState.setArmor(player, 0)
+-- "Queue again" puts the player on the pad of the mode they just played; standing there queues them as usual.
+local function padSpawn(modeId)
+	local pad = LobbyService.getPads()[modeId]
+	if not pad then
+		return nil
 	end
+	return pad.part.CFrame + Vector3.new(0, pad.part.Size.Y / 2 + Config.SPAWN_ROOT_HEIGHT, 0)
+end
+
+local function returnToLobby(player)
+	PlayerState.resetMatchState(player)
 	player:SetAttribute(TEAM_ATTRIBUTE, nil)
 	player:SetAttribute(IN_MATCH_ATTRIBUTE, nil)
 	if player.Parent == Players then
-		SpawnService.spawnInLobby(player) -- WeaponService restores the lobby loadout on spawn
+		-- WeaponService restores the lobby loadout on spawn.
+		local requeueAt = match.requeue[player] and padSpawn(match.mode.id)
+		if requeueAt then
+			SpawnService.spawnAt(player, requeueAt)
+		else
+			SpawnService.spawnInLobby(player)
+		end
+	end
+end
+
+-- QueueRequest("again") from the result screen: only during MatchEnd, only for players of this match who have not
+-- been sent back to the lobby yet (returnToLobby clears inMatch before choosing the spawn).
+function MatchService.requestRequeue(player)
+	local playerState = PlayerState.get(player)
+	if state == "MatchEnd" and match and table.find(match.players, player) and playerState and playerState.inMatch then
+		match.requeue[player] = true
 	end
 end
 
@@ -367,7 +405,15 @@ function MatchService.startMatch(mode, queued)
 	end
 	shuffle(slots)
 
-	match = { mode = mode, players = players, bots = {}, spawnIndex = {}, round = 1, score = { Blue = 0, Orange = 0 } }
+	match = {
+		mode = mode,
+		players = players,
+		bots = {},
+		spawnIndex = {},
+		round = 1,
+		score = { Blue = 0, Orange = 0 },
+		requeue = {}, -- [Player] = true: "Queue again" pressed on the result screen
+	}
 	local nextIndex = { Blue = 0, Orange = 0, DM = 0 }
 	local dmSpawns = shuffle(table.clone(ArenaService.getDMSpawns()))
 	for slot, member in slots do
@@ -389,8 +435,6 @@ function MatchService.startMatch(mode, queued)
 		end
 	end
 
-	-- Players left in the lobby stop seeing the TESTING_MODE fake round data.
-	Remotes.get("RoundUpdate"):FireAllClients({ phase = "Lobby" })
 	task.spawn(run)
 	return true
 end
@@ -403,6 +447,7 @@ local function onPlayerRemoving(player)
 	if index then
 		table.remove(match.players, index)
 		match.spawnIndex[player] = nil
+		match.requeue[player] = nil
 	end
 end
 

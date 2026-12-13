@@ -192,6 +192,14 @@ local function showBanner(title, subtitle, color)
 	end)
 end
 
+-- Clears the banner at once (back in the lobby, or when the result screen takes the center).
+local function hideBanner()
+	bannerToken += 1
+	for _, label in { ui.banner, ui.bannerSub } do
+		label.TextTransparency, label.TextStrokeTransparency = 1, 1
+	end
+end
+
 local function setPips(container, alive, total, color)
 	local pips = {}
 	for _, child in container:GetChildren() do
@@ -291,7 +299,11 @@ end
 local function onRound(data)
 	if data.phase == "Lobby" then
 		round, score, lastPhaseKey = nil, nil, nil
+		hideBanner()
 		return
+	end
+	if data.phase == "MatchEnd" then
+		hideBanner() -- the result screen owns the center now
 	end
 	round = data
 	local key = data.phase .. data.round

@@ -19,7 +19,7 @@ local RENDER_STEP_NAME = "STRIKECamera"
 local player = Players.LocalPlayer
 local yaw = 0 -- degrees
 local pitch = 0 -- degrees
-local recoilPitch = 0 -- degrees, added on top of pitch (phase 5)
+local recoilPitch = 0 -- degrees, added on top of pitch
 local recoilYaw = 0
 local sensitivity = { mouse = Config.SENS_DEFAULT, touch = Config.SENS_DEFAULT } -- per look source
 local baseFov = Config.FOV_DEFAULT -- the settings menu FOV; ADS zooms relative to the weapon's adsFov
@@ -140,7 +140,7 @@ function CameraController.setSpectateTarget(model)
 	spectateModel = model
 end
 
--- Recoil (phase 5): adds a kick in degrees on top of the player's aim.
+-- Recoil: adds a kick in degrees on top of the player's aim.
 function CameraController.addRecoil(pitchDegrees, yawDegrees)
 	recoilPitch = math.min(recoilPitch + pitchDegrees, Config.CAMERA_PITCH_LIMIT - pitch)
 	recoilYaw += yawDegrees
@@ -217,7 +217,7 @@ function CameraController.setCrouched(value)
 	crouched = value
 end
 
--- The camera's current CFrame (where shots come from in later phases).
+-- The camera's current CFrame (where shots come from).
 function CameraController.getLookCFrame()
 	return workspace.CurrentCamera.CFrame
 end

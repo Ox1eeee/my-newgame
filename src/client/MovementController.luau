@@ -14,7 +14,7 @@ local MovementController = {}
 local player = Players.LocalPlayer
 local humanoid = nil
 local crouching = false
-local speedMultiplier = 1 -- the equipped weapon's moveSpeedMult (later phases)
+local speedMultiplier = 1 -- the equipped weapon's moveSpeedMult
 
 local function applySpeed()
 	if humanoid then

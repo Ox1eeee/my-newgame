@@ -10,7 +10,7 @@ local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 
 local DamageService = {}
 
--- Player-vs-player damage is only on during the Live phase / DM live phase (set by later phases).
+-- Player-vs-player damage is only on during the round Live phase / Deathmatch (RoundService, DeathmatchService).
 local playerDamageEnabled = false
 local dummies = {} -- [Model] = takeDamage(amount) -> health left
 local bots = {} -- [Model] = TESTING_MODE test bot { name, team, alive, takeDamage(amount) -> health left }

@@ -144,7 +144,7 @@ Config.SpreadMultipliers = {
 Config.MOVING_SPEED_THRESHOLD = 3 -- studs/s of horizontal speed above which a player counts as MOVING
 
 -- Queue and match flow
-Config.MATCH_LOADOUT = { sidearm = "Pistol", knife = "Knife" } -- no primary until the buy menu exists
+Config.MATCH_LOADOUT = { sidearm = "Pistol", knife = "Knife" } -- team modes: primaries are bought in the buy phase
 Config.QUEUE_CHECK_INTERVAL = 0.25 -- seconds between queue pad checks
 Config.QUEUE_PAD_HEIGHT = 6 -- studs above a pad's top that still count as standing on it
 
