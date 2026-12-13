@@ -17,6 +17,7 @@ Remotes.CLIENT_TO_SERVER = {
 	"BuyRequest", -- (itemId)
 	"LoadoutRequest", -- (primary, sidearm)
 	"QueueRequest", -- (modeId or nil)
+	"SkinEquipRequest", -- (weaponId, skinId or nil for the default look)
 	"DebugTeleport", -- TESTING_MODE only: F9 toggles lobby <-> arena center
 	"DebugCycleWeapon", -- TESTING_MODE only: F5 puts the next weapon in the primary slot
 }
@@ -37,6 +38,7 @@ Remotes.SERVER_TO_CLIENT = {
 	"QueueUpdate",
 	"MatchResult",
 	"SpectateTarget",
+	"SkinsUpdate", -- ({ owned = {skinId}, equipped = { [weaponId] = skinId }, shards })
 }
 
 local known = {}

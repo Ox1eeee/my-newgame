@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WeaponDesigns = require(Shared:WaitForChild("WeaponDesigns"))
+local Skins = require(Shared:WaitForChild("Skins"))
 
 local WeaponModels = {}
 
@@ -97,6 +98,23 @@ function WeaponModels.build(weaponId, mode)
 	local _ = mode
 	local template = getTemplate(weaponId)
 	return template and template:Clone()
+end
+
+-- Recolors a built model with a skin (Skins.luau). Does nothing for nil, an unknown skin, or a skin that
+-- belongs to another weapon, so the model keeps its default colors.
+function WeaponModels.applySkin(model, weaponId, skinId)
+	local skin = skinId and Skins.get(skinId)
+	local design = WeaponDesigns.Weapons[weaponId]
+	if not model or not skin or not design or skin.weaponId ~= weaponId then
+		return
+	end
+	for _, spec in design.parts do
+		local color = skin.colors[if spec.color == design.accent then "ACCENT" else spec.color]
+		local part = color and model:FindFirstChild(spec.name)
+		if part then
+			part.Color = color
+		end
+	end
 end
 
 -- The weapon's accent Color3 (white for an unknown id).

@@ -96,6 +96,7 @@ Config.MOBILE_TOP_BUTTONS = {
 	Buy = Vector2.new(0.3, 0.1),
 	Settings = Vector2.new(0.64, 0.1),
 	Scoreboard = Vector2.new(0.7, 0.1),
+	Inventory = Vector2.new(0.41, 0.1), -- lobby only
 }
 
 -- Range dummies
@@ -197,6 +198,10 @@ Config.ASSIST_WINDOW = 8
 -- Rate limits
 Config.MAX_FIRE_REQUESTS_PER_SECOND = 30
 Config.MAX_OTHER_REQUESTS_PER_SECOND = 10
+
+-- Skins (SkinService). Skin data, rarities, odds and shard values live in Skins.luau.
+Config.SKINS_DATASTORE = "PlayerSkins_v1"
+Config.SKINS_SAVE_RETRIES = 3
 
 -- Server speed check (Security)
 Config.SPEED_CHECK_MULTIPLIER = 1.5 -- x the fastest legal walk speed (WALK_SPEED x the highest moveSpeedMult)

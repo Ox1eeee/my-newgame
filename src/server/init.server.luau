@@ -21,6 +21,7 @@ local MODULE_ORDER = {
 	"DeathmatchService",
 	"BuyService",
 	"Security",
+	"SkinService",
 }
 
 local modules = {}

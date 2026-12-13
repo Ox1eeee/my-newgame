@@ -26,6 +26,7 @@ InputController.SwapLast = Utils.createSignal()
 InputController.BuyToggle = Utils.createSignal()
 InputController.ScoreboardHold = Utils.createSignal() -- (held: boolean)
 InputController.SettingsToggle = Utils.createSignal()
+InputController.InventoryToggle = Utils.createSignal() -- skins inventory (lobby)
 InputController.LeaveQueuePressed = Utils.createSignal() -- PC: the mouse is locked, so Leave queue has a key
 InputController.SpectateCycle = Utils.createSignal() -- (direction: -1 | 1) Left / Right arrows while spectating
 InputController.TouchModeChanged = Utils.createSignal() -- (touchMode: boolean) after the touch buttons are bound / unbound
@@ -41,6 +42,7 @@ local KEY_SWAP_LAST = Enum.KeyCode.Q
 local KEY_BUY = Enum.KeyCode.B
 local KEY_SCOREBOARD = Enum.KeyCode.Tab
 local KEY_SETTINGS = Enum.KeyCode.M
+local KEY_INVENTORY = Enum.KeyCode.I
 local KEY_LEAVE_QUEUE = Enum.KeyCode.L
 local SPECTATE_KEYS = { [Enum.KeyCode.Left] = -1, [Enum.KeyCode.Right] = 1 }
 
@@ -187,6 +189,8 @@ local function onInputBegan(input, gameProcessed)
 		InputController.ScoreboardHold:Fire(true)
 	elseif key == KEY_SETTINGS then
 		InputController.SettingsToggle:Fire()
+	elseif key == KEY_INVENTORY then
+		InputController.InventoryToggle:Fire()
 	elseif key == KEY_LEAVE_QUEUE then
 		InputController.LeaveQueuePressed:Fire()
 	elseif SPECTATE_KEYS[key] then
