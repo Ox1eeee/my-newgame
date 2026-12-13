@@ -168,11 +168,19 @@ function SkinService.Start()
 		profiles[player] = nil
 		limiter:clear(player)
 	end)
+	-- Shutdown: hold the server open until every save has finished (Roblox allows up to 30 seconds).
 	game:BindToClose(function()
+		local pending = 0
 		for _, player in Players:GetPlayers() do
-			task.spawn(save, player)
+			pending += 1
+			task.spawn(function()
+				save(player)
+				pending -= 1
+			end)
 		end
-		task.wait(2)
+		while pending > 0 do
+			task.wait(0.1)
+		end
 	end)
 end
 
