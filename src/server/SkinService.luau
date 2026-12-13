@@ -24,7 +24,7 @@ end
 
 -- Keeps only what is still valid: known skins, equipped skins that are owned and match their weapon.
 local function sanitize(data)
-	local profile = { owned = {}, equipped = {}, shards = 0 }
+	local profile = { owned = {}, equipped = {}, savedEquipped = {}, shards = 0 }
 	if type(data) ~= "table" then
 		return profile
 	end
@@ -40,6 +40,7 @@ local function sanitize(data)
 			local skin = type(skinId) == "string" and Skins.get(skinId)
 			if skin and skin.weaponId == weaponId and profile.owned[skinId] then
 				profile.equipped[weaponId] = skinId
+				profile.savedEquipped[weaponId] = skinId
 			end
 		end
 	end
@@ -49,13 +50,23 @@ local function sanitize(data)
 	return profile
 end
 
-local function serialize(profile)
+-- forSave leaves out equipped skins that are not really owned (TESTING_MODE lets you equip any skin): their
+-- weapons keep the selection that was saved before.
+local function serialize(profile, forSave)
 	local owned = {}
 	for skinId in profile.owned do
 		table.insert(owned, skinId)
 	end
 	table.sort(owned)
-	return { owned = owned, equipped = table.clone(profile.equipped), shards = profile.shards }
+	local equipped = {}
+	for weaponId, skinId in profile.equipped do
+		if not forSave or profile.owned[skinId] then
+			equipped[weaponId] = skinId
+		elseif profile.savedEquipped[weaponId] then
+			equipped[weaponId] = profile.savedEquipped[weaponId]
+		end
+	end
+	return { owned = owned, equipped = equipped, shards = profile.shards }
 end
 
 function SkinService.owns(player, skinId)
@@ -93,7 +104,7 @@ local function save(player)
 	if not store or not profile or not profile.loaded or not profile.dirty then
 		return
 	end
-	local data = serialize(profile)
+	local data = serialize(profile, true)
 	for attempt = 1, Config.SKINS_SAVE_RETRIES do
 		local ok, err = pcall(store.SetAsync, store, key(player), data)
 		if ok then
@@ -140,8 +151,10 @@ local function onEquipRequest(player, weaponId, skinId)
 	end
 	if profile.equipped[weaponId] ~= skinId then
 		profile.equipped[weaponId] = skinId
-		-- A skin that is only "owned" through TESTING_MODE would be dropped on load, so it is not worth saving.
-		profile.dirty = profile.dirty or skinId == nil or profile.owned[skinId] == true
+		if skinId == nil or profile.owned[skinId] then
+			profile.savedEquipped[weaponId] = skinId
+			profile.dirty = true
+		end
 	end
 	send(player)
 end
