@@ -144,7 +144,7 @@ local function render()
 	end
 
 	if board.mode == "dm" then
-		local rows = sortRows(table.clone(board.players))
+		local rows = table.clone(board.players) -- already in the server's ranking order
 		for index, values in rows do
 			values.rank = index
 		end

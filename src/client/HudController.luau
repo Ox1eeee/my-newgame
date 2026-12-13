@@ -259,11 +259,9 @@ local function refreshTop()
 		ui.blueScore.TextColor3 = TEXT
 		ui.blueScore.TextXAlignment = Enum.TextXAlignment.Center
 		-- Your kill target progress ("12 / 30") on top, then the timer and the leader.
-		local leader, you = nil, nil
-		for _, row in (score and score.players or {}) do
-			if not leader or row.kills > leader.kills then
-				leader = row
-			end
+		local players = score and score.players or {}
+		local leader, you = players[1], nil -- the server sends Deathmatch rows in ranking order
+		for _, row in players do
 			if row.isYou then
 				you = row
 			end

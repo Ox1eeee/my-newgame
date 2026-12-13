@@ -122,6 +122,16 @@ local function scoreEntries()
 	for _, bot in match.bots do
 		table.insert(entries, bot)
 	end
+	if match.mode.freeForAll then
+		-- Deathmatch lists are sent in ranking order so the scoreboard, HUD and podium agree.
+		local rank = {}
+		for place, row in DeathmatchService.ranking(match) do
+			rank[row.name] = place
+		end
+		table.sort(entries, function(a, b)
+			return (rank[a.name] or math.huge) < (rank[b.name] or math.huge)
+		end)
+	end
 	return entries
 end
 
