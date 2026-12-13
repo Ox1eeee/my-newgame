@@ -139,6 +139,9 @@ local function onHitConfirm(zone, killed)
 	hitMarkerTween:Play()
 end
 
+local MAX_ARCS = 6 -- a shotgun blast sends one DamageTaken per pellet; older arcs are dropped past this
+local arcs = {} -- oldest first
+
 -- A red arc on the ring around the crosshair, pointing toward where the damage came from, fading out.
 local function onDamageTaken(sourcePosition)
 	if typeof(sourcePosition) ~= "Vector3" then
@@ -165,9 +168,17 @@ local function onDamageTaken(sourcePosition)
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = arc
 	ring.Parent = gui
+	table.insert(arcs, ring)
+	while #arcs > MAX_ARCS do
+		table.remove(arcs, 1):Destroy()
+	end
 
 	local fade = TweenService:Create(ring, TweenInfo.new(Config.DAMAGE_ARC_FADE), { GroupTransparency = 1 })
 	fade.Completed:Connect(function()
+		local index = table.find(arcs, ring)
+		if index then
+			table.remove(arcs, index)
+		end
 		ring:Destroy()
 	end)
 	fade:Play()
