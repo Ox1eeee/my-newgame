@@ -1,98 +1,29 @@
--- ArenaBuilder: builds the "Foundry" map (docs/DESIGN.md section 8) as a Model named "Arena" in Workspace.
--- Only the Blue (negative Z) half is described below; every entry is mirrored (x -> -x, z -> -z) for Orange.
+-- ArenaBuilder: builds the "Foundry" map (docs/MAP_FOUNDRY.md) from FoundryMap data as Workspace.Arena, grouped
+-- into the Models Outer, BlueSide, OrangeSide, Center and Spawns. Every BlueHalf entry gets an Orange twin.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local FoundryMap = require(script.Parent:WaitForChild("FoundryMap"))
+
 local ArenaBuilder = {}
 
-local MIRROR = CFrame.Angles(0, math.pi, 0) -- 180 degrees around the vertical axis through the map center
-
-local FLOOR_COLOR = Color3.fromRGB(205, 205, 210)
-local BLUE_FLOOR_COLOR = Color3.fromRGB(196, 214, 236) -- light grey tinted light blue
-local ORANGE_FLOOR_COLOR = Color3.fromRGB(240, 216, 194) -- light grey tinted light orange
-local WALL_COLOR = Color3.fromRGB(80, 82, 90)
-local COVER_COLOR = Color3.fromRGB(150, 152, 160)
-local PLATFORM_COLOR = Color3.fromRGB(120, 124, 135)
-local BLUE_COLOR = Color3.fromRGB(60, 130, 255)
-local ORANGE_COLOR = Color3.fromRGB(255, 140, 40)
-local DM_MARKER_COLOR = Color3.fromRGB(255, 255, 120)
-
-local MARKER_SIZE = Vector3.new(3, 0.2, 3)
-
-local RAMP_RISE = 4
-local RAMP_RUN = 12
+local TWIN = CFrame.Angles(0, math.pi, 0) -- 180 degrees about the world origin: (x, y, z) -> (-x, y, -z)
 local RAMP_THICKNESS = 1
-local RAMP_ANGLE = math.atan2(RAMP_RISE, RAMP_RUN)
-local RAMP_LENGTH = math.sqrt(RAMP_RISE ^ 2 + RAMP_RUN ^ 2)
-
--- Ramp from the Blue platform's center-facing edge (z = -47, y = 4) down to the floor (z = -35, y = 0).
-local function rampCFrame(x)
-	return CFrame.new(x, RAMP_RISE / 2, -47 + RAMP_RUN / 2)
-		* CFrame.Angles(RAMP_ANGLE, 0, 0)
-		* CFrame.new(0, -RAMP_THICKNESS / 2, 0)
-end
-
--- The Blue half of the map. team = "Blue" marks pieces whose mirror is Orange's (used for colors).
--- selfMirrored = true marks pieces that sit on the center point and must not be copied.
-local HALF_MAP = {
-	-- Floor (top at y = 0, 2 thick): X -70..70, Z -100..0
-	{ name = "Floor", size = Vector3.new(140, 2, 100), cframe = CFrame.new(0, -1, -50), color = BLUE_FLOOR_COLOR, mirrorColor = ORANGE_FLOOR_COLOR },
-
-	-- Outer walls: 28 high, 4 thick, just outside the X -70..70 / Z -100..100 bounds.
-	{ name = "OuterWall", size = Vector3.new(4, 28, 104), cframe = CFrame.new(-72, 14, -52), color = WALL_COLOR },
-	{ name = "OuterWall", size = Vector3.new(4, 28, 104), cframe = CFrame.new(72, 14, -52), color = WALL_COLOR },
-	{ name = "OuterWall", size = Vector3.new(148, 28, 4), cframe = CFrame.new(0, 14, -102), color = WALL_COLOR },
-
-	-- Blue spawn room: X -25..25, Z -100..-82, 20-wide exit (X -10..10) in the front wall at Z = -82.
-	{ name = "SpawnRoomWall", size = Vector3.new(2, 28, 18), cframe = CFrame.new(-25, 14, -91), color = WALL_COLOR },
-	{ name = "SpawnRoomWall", size = Vector3.new(2, 28, 18), cframe = CFrame.new(25, 14, -91), color = WALL_COLOR },
-	{ name = "SpawnRoomWall", size = Vector3.new(15, 28, 2), cframe = CFrame.new(-17.5, 14, -82), color = WALL_COLOR },
-	{ name = "SpawnRoomWall", size = Vector3.new(15, 28, 2), cframe = CFrame.new(17.5, 14, -82), color = WALL_COLOR },
-
-	-- Lane dividers at X = +-23.5 from |Z| 10 to 60 (3 thick, 14 high).
-	{ name = "DividerWall", size = Vector3.new(3, 14, 50), cframe = CFrame.new(-23.5, 7, -35), color = WALL_COLOR },
-	{ name = "DividerWall", size = Vector3.new(3, 14, 50), cframe = CFrame.new(23.5, 7, -35), color = WALL_COLOR },
-
-	-- Middle lane crates 6x6x6. (10,3,0) mirrors to (-10,3,0).
-	{ name = "Crate", size = Vector3.new(6, 6, 6), cframe = CFrame.new(0, 3, -30), color = COVER_COLOR },
-	{ name = "Crate", size = Vector3.new(6, 6, 6), cframe = CFrame.new(10, 3, 0), color = COVER_COLOR },
-
-	-- Side lane walls 10x6x2. (-55,3,0) mirrors to (55,3,0).
-	{ name = "LaneWall", size = Vector3.new(10, 6, 2), cframe = CFrame.new(-50, 3, -25), color = COVER_COLOR },
-	{ name = "LaneWall", size = Vector3.new(10, 6, 2), cframe = CFrame.new(50, 3, -25), color = COVER_COLOR },
-	{ name = "LaneWall", size = Vector3.new(10, 6, 2), cframe = CFrame.new(-55, 3, 0), color = COVER_COLOR },
-
-	-- Raised platforms 20x4x16 with a 12-wide ramp running toward the map center.
-	{ name = "Platform", size = Vector3.new(20, 4, 16), cframe = CFrame.new(-55, 2, -55), color = PLATFORM_COLOR },
-	{ name = "Platform", size = Vector3.new(20, 4, 16), cframe = CFrame.new(55, 2, -55), color = PLATFORM_COLOR },
-	{ name = "Ramp", size = Vector3.new(12, RAMP_THICKNESS, RAMP_LENGTH), cframe = rampCFrame(-55), color = PLATFORM_COLOR },
-	{ name = "Ramp", size = Vector3.new(12, RAMP_THICKNESS, RAMP_LENGTH), cframe = rampCFrame(55), color = PLATFORM_COLOR },
+local CYLINDER_ROTATION = {
+	Y = CFrame.Angles(0, 0, math.rad(90)), -- Roblox cylinders point along X
+	Z = CFrame.Angles(0, math.rad(90), 0),
 }
+local DM_MARKER_COLOR = Color3.fromRGB(255, 255, 120)
+local SPAWN_PAD_Y = 0.3 -- pad center above the floor under the spawn point (clear of the floor tint)
+local LABEL_YAW = math.pi -- turns the Blue floor labels so their text reads for players walking out of Blue's side
+local LABEL_COLOR = Color3.fromRGB(255, 255, 255)
+local SIGN_PIXELS_PER_STUD = 20
 
--- Inside of the Blue spawn room (between its walls), where buying is allowed. Orange's is the mirror.
-local HALF_SPAWN_ROOM = { cframe = CFrame.new(0, 14, -91), size = Vector3.new(48, 28, 18) }
-
--- Invisible barrier in the Blue spawn-room exit (20 x 28 x 1).
-local HALF_BARRIER = { size = Vector3.new(20, 28, 1), cframe = CFrame.new(0, 14, -82) }
-
--- Blue team spawn points (Z = -91), facing the map center. Orange's are the mirrors.
-local HALF_TEAM_SPAWNS = { -16, -8, 0, 8, 16 }
-local TEAM_SPAWN_Z = -91
-
--- Deathmatch spawn points on the Blue half plus the center point (which is its own mirror).
-local HALF_DM_SPAWNS = {
-	{ position = Vector3.new(-55, 3, -70) },
-	{ position = Vector3.new(0, 3, -62) },
-	{ position = Vector3.new(55, 3, -70) },
-	{ position = Vector3.new(-45, 3, -35) },
-	{ position = Vector3.new(45, 3, -35) },
-	{ position = Vector3.new(0, 3, 0), selfMirrored = true },
-}
-
-local function makePart(name, size, cframe, color, parent)
-	local part = Instance.new("Part")
+local function finishPart(part, name, cframe, material, color, parent)
 	part.Name = name
-	part.Size = size
 	part.CFrame = cframe
+	part.Material = material
 	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Anchored = true
@@ -100,82 +31,209 @@ local function makePart(name, size, cframe, color, parent)
 	return part
 end
 
-local function makeMarker(name, position, color, parent)
-	local marker = makePart(name, MARKER_SIZE, CFrame.new(position.X, MARKER_SIZE.Y / 2, position.Z), color, parent)
-	marker.Material = Enum.Material.Neon
-	marker.CanCollide = false
-	marker.CanQuery = false
-	marker.CanTouch = false
-	return marker
+local function makeBlock(name, size, cframe, material, color, parent)
+	local part = Instance.new("Part")
+	part.Size = size
+	return finishPart(part, name, cframe, material, color, parent)
+end
+
+-- axis "Y" = standing, "Z" = along Z.
+local function makeCyl(name, axis, diameter, length, cframe, material, color, parent)
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(length, diameter, diameter)
+	return finishPart(part, name, cframe * CYLINDER_ROTATION[axis], material, color, parent)
+end
+
+-- CFrame and size of a ramp whose TOP surface runs from bottomPos to topPos.
+local function rampPlacement(bottomPos, topPos, width)
+	local cframe = CFrame.lookAt((bottomPos + topPos) / 2, topPos) * CFrame.new(0, -RAMP_THICKNESS / 2, 0)
+	return cframe, Vector3.new(width, RAMP_THICKNESS, (topPos - bottomPos).Magnitude)
+end
+
+local function setDecor(part)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+end
+
+local function makeSign(part, face, text, color)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Sign"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = SIGN_PIXELS_PER_STUD
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.8, 0.5)
+	label.Position = UDim2.fromScale(0.1, 0.25)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = color
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBlack
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = part
+end
+
+local function twinName(name)
+	if string.find(name, "Blue", 1, true) then
+		return (string.gsub(name, "Blue", "Orange"))
+	end
+	return name .. "_T"
+end
+
+-- Builds one FoundryMap entry. twin = true builds its Orange twin instead. Returns the part.
+local function buildEntry(entry, parent, twin)
+	local style = FoundryMap.Styles[entry.style]
+	local material, color = style[1], style[2]
+	if entry.teamTint then
+		color = if twin then FoundryMap.ORANGE_TINT else Config.TEAM_COLORS.Blue
+	end
+	local name = if twin then twinName(entry.name) else entry.name
+	local part
+	if entry.kind == "cyl" then
+		local cframe = CFrame.new(entry.position)
+		part = makeCyl(name, entry.axis, entry.diameter, entry.length, if twin then TWIN * cframe else cframe, material, color, parent)
+	elseif entry.kind == "ramp" then
+		local cframe, size = rampPlacement(entry.bottom, entry.top, entry.width)
+		part = makeBlock(name, size, if twin then TWIN * cframe else cframe, material, color, parent)
+	else
+		local cframe = CFrame.new(entry.position)
+		part = makeBlock(name, entry.size, if twin then TWIN * cframe else cframe, material, color, parent)
+	end
+	if entry.decor then
+		setDecor(part)
+	end
+	if entry.invisible then
+		part.Transparency = 1
+		part.CastShadow = false
+	end
+	if entry.barrier then
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CollisionGroup = "Barrier"
+	end
+	if entry.light then
+		local light = Instance.new("PointLight")
+		light.Color = FoundryMap.GLOW_LIGHT.color
+		light.Range = FoundryMap.GLOW_LIGHT.range
+		light.Brightness = FoundryMap.GLOW_LIGHT.brightness
+		light.Parent = part
+	end
+	if entry.sign then
+		local team = if twin then "Orange" else "Blue"
+		if entry.sign.team then
+			makeSign(part, entry.sign.face, string.upper(team), if twin then FoundryMap.ORANGE_TINT else Config.TEAM_COLORS.Blue)
+		else
+			makeSign(part, entry.sign.face, entry.sign.text, FoundryMap.Styles.Glow[2])
+		end
+	end
+	return part
+end
+
+local function makeFloorLabel(name, cframe, text, parent)
+	local part = makeBlock(name, FoundryMap.LABEL_SIZE, cframe, Enum.Material.SmoothPlastic, LABEL_COLOR, parent)
+	part.Transparency = 1
+	setDecor(part)
+	makeSign(part, Enum.NormalId.Top, text, LABEL_COLOR)
+end
+
+local function makeSpawnPad(name, spawnCFrame, color, visible, parent)
+	local position = spawnCFrame.Position
+	local floorY = position.Y - 3.2 -- spawn points sit 3.2 above the surface they stand on
+	local cframe = spawnCFrame.Rotation + Vector3.new(position.X, floorY + SPAWN_PAD_Y, position.Z)
+	local pad = makeBlock(name, FoundryMap.SPAWN_PAD_SIZE, cframe, Enum.Material.Neon, color, parent)
+	setDecor(pad)
+	pad.Transparency = if visible then 0 else 1
+end
+
+local function makeModel(name, parent)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+	return model
 end
 
 -- Builds the arena and returns:
--- { model, barriers = { Blue = Part, Orange = Part }, teamSpawns = { Blue = {CFrame}, Orange = {CFrame} },
+-- { model, barriers = {Part} (both exits of both spawn rooms), teamSpawns = { Blue = {CFrame}, Orange = {CFrame} },
 --   spawnRooms = { Blue = { cframe, size }, Orange = { cframe, size } }, dmSpawns = {CFrame}, center = CFrame }
--- options.showSpawnMarkers adds small neon pads on every spawn point (TESTING_MODE).
+-- options.showSpawnMarkers shows the spawn pads as small neon pads (TESTING_MODE).
 function ArenaBuilder.build(options)
-	local model = Instance.new("Model")
-	model.Name = "Arena"
+	local showPads = options ~= nil and options.showSpawnMarkers == true
+	local arena = makeModel("Arena", nil)
+	local outer = makeModel("Outer", arena)
+	local blueSide = makeModel("BlueSide", arena)
+	local orangeSide = makeModel("OrangeSide", arena)
+	local center = makeModel("Center", arena)
+	local spawns = makeModel("Spawns", arena)
 
-	for _, piece in HALF_MAP do
-		makePart(piece.name, piece.size, piece.cframe, piece.color, model)
-		if not piece.selfMirrored then
-			makePart(piece.name, piece.size, MIRROR * piece.cframe, piece.mirrorColor or piece.color, model)
-		end
+	for _, entry in FoundryMap.Outer do
+		buildEntry(entry, outer, false)
+	end
+	for _, entry in FoundryMap.Center do
+		buildEntry(entry, center, false)
 	end
 
 	local barriers = {}
-	for team, cframe in { Blue = HALF_BARRIER.cframe, Orange = MIRROR * HALF_BARRIER.cframe } do
-		local barrier = makePart("Barrier" .. team, HALF_BARRIER.size, cframe, WALL_COLOR, model)
-		barrier.Transparency = 1
-		barrier.CanQuery = false
-		barrier.CanTouch = false
-		barrier.CollisionGroup = "Barrier"
-		barriers[team] = barrier
+	for _, entry in FoundryMap.BlueHalf do
+		local blue = buildEntry(entry, blueSide, false)
+		local orange = buildEntry(entry, orangeSide, true)
+		if entry.barrier then
+			table.insert(barriers, blue)
+			table.insert(barriers, orange)
+		end
+	end
+
+	local hazards = FoundryMap.Hazards
+	for exitName, firstX in hazards.exits do
+		for index = 1, hazards.count do
+			local name = string.format("Hazard_%s_%d", exitName, index)
+			local cframe = CFrame.new(firstX + (index - 1) * hazards.size.X, hazards.y, hazards.z)
+			local color = FoundryMap.HAZARD_COLORS[(index - 1) % #FoundryMap.HAZARD_COLORS + 1]
+			setDecor(makeBlock(name, hazards.size, cframe, Enum.Material.SmoothPlastic, color, blueSide))
+			setDecor(makeBlock(name .. "_T", hazards.size, TWIN * cframe, Enum.Material.SmoothPlastic, color, orangeSide))
+		end
+	end
+
+	for index, label in FoundryMap.Labels do
+		local cframe = CFrame.new(label.position) * CFrame.Angles(0, LABEL_YAW, 0)
+		makeFloorLabel("Label_" .. index, cframe, label.text, blueSide)
+		makeFloorLabel("Label_" .. index .. "_T", TWIN * cframe, label.text, orangeSide)
 	end
 
 	local teamSpawns = { Blue = {}, Orange = {} }
-	for _, x in HALF_TEAM_SPAWNS do
-		local position = Vector3.new(x, 3, TEAM_SPAWN_Z)
-		local blue = CFrame.lookAt(position, Vector3.new(x, 3, 0))
-		table.insert(teamSpawns.Blue, blue)
-		table.insert(teamSpawns.Orange, MIRROR * blue)
+	for index, position in FoundryMap.TeamSpawns do
+		local blue = CFrame.lookAt(position, position + Vector3.zAxis) -- facing +Z, the map center
+		local orange = TWIN * blue
+		teamSpawns.Blue[index], teamSpawns.Orange[index] = blue, orange
+		makeSpawnPad("TeamSpawn_Blue_" .. index, blue, Config.TEAM_COLORS.Blue, showPads, spawns)
+		makeSpawnPad("TeamSpawn_Orange_" .. index, orange, FoundryMap.ORANGE_TINT, showPads, spawns)
 	end
 
+	-- Blue-half points are DMSpawn_1..6, their twins DMSpawn_7..12. Each faces the map center.
 	local dmSpawns = {}
-	for _, spawn in HALF_DM_SPAWNS do
-		local cframe = CFrame.lookAt(spawn.position, Vector3.new(0, spawn.position.Y, 0.001))
-		table.insert(dmSpawns, cframe)
-		if not spawn.selfMirrored then
-			table.insert(dmSpawns, MIRROR * cframe)
-		end
+	local half = #FoundryMap.DMSpawns
+	for index, position in FoundryMap.DMSpawns do
+		local cframe = CFrame.lookAt(position, Vector3.new(0, position.Y, 0))
+		dmSpawns[index], dmSpawns[index + half] = cframe, TWIN * cframe
+	end
+	for index, cframe in dmSpawns do
+		makeSpawnPad("DMSpawn_" .. index, cframe, DM_MARKER_COLOR, showPads, spawns)
 	end
 
-	if options and options.showSpawnMarkers then
-		local markers = Instance.new("Folder")
-		markers.Name = "SpawnMarkers"
-		for team, list in teamSpawns do
-			for index, cframe in list do
-				makeMarker(team .. "Spawn" .. index, cframe.Position, if team == "Blue" then BLUE_COLOR else ORANGE_COLOR, markers)
-			end
-		end
-		for index, cframe in dmSpawns do
-			makeMarker("DMSpawn" .. index, cframe.Position, DM_MARKER_COLOR, markers)
-		end
-		markers.Parent = model
-	end
-
-	model.Parent = workspace
+	arena.Parent = workspace
+	local room = FoundryMap.BlueSpawnRoom
 	return {
-		model = model,
+		model = arena,
 		barriers = barriers,
 		teamSpawns = teamSpawns,
 		spawnRooms = {
-			Blue = HALF_SPAWN_ROOM,
-			Orange = { cframe = MIRROR * HALF_SPAWN_ROOM.cframe, size = HALF_SPAWN_ROOM.size },
+			Blue = room,
+			Orange = { cframe = TWIN * room.cframe, size = room.size },
 		},
 		dmSpawns = dmSpawns,
-		center = CFrame.new(0, 3, 0),
+		center = FoundryMap.DebugDrop,
 	}
 end
 
