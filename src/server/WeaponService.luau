@@ -18,6 +18,7 @@ local WeaponService = {}
 
 local ZONE_PRIORITY = { head = 3, body = 2, limb = 1 }
 local BACKSTAB_DOT = 0 -- set in Start from the knife's backstab cone
+local MELEE_ORIGIN_SLACK = 0.5 -- studs beyond the crouch camera drop a knife swing may start from the head
 
 local random = Random.new()
 local fireLimiter = Utils.createRateLimiter(Config.MAX_FIRE_REQUESTS_PER_SECOND)
@@ -330,7 +331,10 @@ local function onFireRequest(player, origin, direction, clientTime)
 
 	if weapon.melee then
 		rt.lastFire = now
-		fireMelee(player, weapon, head.Position, direction.Unit) -- melee reach is measured from the real head
+		-- The camera (crouch drop included) is the swing origin; anything farther from the head is clamped to the
+		-- head so the knife's reach can't be stretched.
+		local meleeOrigin = if fromHead.Magnitude <= Config.CROUCH_CAMERA_DROP + MELEE_ORIGIN_SLACK then origin else head.Position
+		fireMelee(player, weapon, meleeOrigin, direction.Unit)
 		return
 	end
 
