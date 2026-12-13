@@ -123,6 +123,15 @@ local function onKill(data)
 	task.delay(Config.KILL_FEED_DURATION, fadeOut, entry)
 end
 
+-- A new match (or the lobby) starts with an empty feed.
+local function onRound(data)
+	if data.phase == "MatchIntro" or data.phase == "Lobby" then
+		while #entries > 0 do
+			remove(entries[1])
+		end
+	end
+end
+
 function KillFeed.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "KillFeed"
@@ -142,6 +151,7 @@ function KillFeed.Start()
 	container.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 	Remotes.get("KillFeed").OnClientEvent:Connect(onKill)
+	Remotes.get("RoundUpdate").OnClientEvent:Connect(onRound)
 end
 
 return KillFeed

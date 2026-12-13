@@ -69,6 +69,11 @@ local function loadAt(player, cframe)
 	end
 end
 
+-- Loads a fresh character at any CFrame (e.g. on a queue pad for "Queue again").
+function SpawnService.spawnAt(player, cframe)
+	loadAt(player, cframe)
+end
+
 function SpawnService.spawnInLobby(player)
 	loadAt(player, LobbyService.getRandomSpawn())
 end

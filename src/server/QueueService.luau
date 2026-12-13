@@ -165,9 +165,17 @@ local function sendUpdates()
 	end
 end
 
--- QueueRequest(nil) is the Leave queue button. Joining only happens by standing on a pad.
+-- QueueRequest(nil) is the Leave queue button; QueueRequest("again") is "Queue again" on the result screen
+-- (MatchService puts the player back on that mode's pad). Otherwise joining only happens by standing on a pad.
 local function onQueueRequest(player, modeId)
-	if not requestLimiter:allow(player) or modeId ~= nil then
+	if not requestLimiter:allow(player) then
+		return
+	end
+	if modeId == "again" then
+		MatchService.requestRequeue(player)
+		return
+	end
+	if modeId ~= nil then
 		return
 	end
 	if queueOf[player] then

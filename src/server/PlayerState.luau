@@ -66,6 +66,26 @@ local function create(player)
 	PlayerState.sendCredits(player)
 end
 
+-- Clears everything a match changed (team, stats, credits, armor, protection) so the next match starts clean.
+-- The loadout is restored by WeaponService on the next lobby spawn; dmChoice is kept on purpose (last selection).
+function PlayerState.resetMatchState(player)
+	local state = states[player]
+	if not state then
+		return
+	end
+	state.inMatch = false
+	state.team = nil
+	state.kills, state.deaths, state.assists = 0, 0, 0
+	state.damageDealtThisRound = 0
+	state.recentDamagers = {}
+	state.reachedTargetAt = nil
+	state.protectedUntil = 0
+	state.infiniteAmmo = false
+	state.credits = Config.STARTING_CREDITS
+	PlayerState.sendCredits(player)
+	PlayerState.setArmor(player, 0)
+end
+
 -- The player's state table, or nil if they have left.
 function PlayerState.get(player)
 	return states[player]

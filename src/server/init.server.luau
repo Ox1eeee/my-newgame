@@ -1,5 +1,4 @@
 -- Server entry point: requires every server module in the order given in docs/DESIGN.md section 7.
--- The modules are empty for now; later phases fill them in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")

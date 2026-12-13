@@ -1,5 +1,5 @@
 -- WeaponModels: builds a simple Part model for each weapon (Handle, Barrel or Blade, and a Muzzle Attachment).
--- The server welds the equipped one to a character's RightHand; later phases reuse it for the view model.
+-- The server welds the equipped one to a character's RightHand; the client ViewModel reuses it.
 local WeaponModels = {}
 
 local GRIP_OFFSET = CFrame.new(0, -0.35, -0.3) -- Handle position relative to the RightHand
