@@ -27,6 +27,32 @@ Skins.Rarities = {
 	{ id = "Legendary", color = rgb(255, 190, 60), weight = 2, duplicateShards = 250, shardPrice = 1500 },
 }
 
+-- The dragon body kit shared by the dragon lines: a head around the muzzle (jaws, fangs, eyes, horns), back
+-- ridges, wings and a tail. Everything above the barrel sits to the sides, so the sights stay clear.
+-- p = { scale, bone, glow, wing } colors; ridgeMaterial is the material of the back ridges and wings.
+local function dragonDecor(p, ridgeMaterial, ridgeTransparency)
+	local metal = Enum.Material.Metal
+	local neon = Enum.Material.Neon
+	return {
+		-- Head: upper and lower jaw around the muzzle, so shots come out of the mouth.
+		{ t = 0.03, len = 0.16, up = 0.22, shape = "Wedge", size = Vector3.new(0.44, 0.22, 0), color = p.scale, material = metal, noKnife = true },
+		{ t = 0.04, len = 0.13, up = -0.24, shape = "Wedge", size = Vector3.new(0.36, 0.2, 0), rot = Vector3.new(0, 0, 180), color = p.scale, material = metal, noKnife = true },
+		{ t = 0, side = 1, mirror = true, up = 0.02, size = Vector3.new(0.06, 0.18, 0.06), color = p.bone, material = Enum.Material.SmoothPlastic, noKnife = true },
+		{ t = 0.07, side = 1, mirror = true, up = 0.2, size = Vector3.new(0.05, 0.09, 0.16), color = p.glow, material = neon },
+		-- Horns sweeping back, up and out.
+		{ t = 0.15, side = 1, mirror = true, up = 0.5, size = Vector3.new(0.1, 0.14, 0.9), rot = Vector3.new(-24, 16, 0), color = p.bone, material = Enum.Material.SmoothPlastic },
+		-- A glowing chest band.
+		{ t = 0.27, len = 0.06, wrap = true, size = Vector3.new(0.12, 0.3, 0), color = p.glow, material = neon },
+		-- Back ridges along both sides of the top.
+		{ t = 0.3, len = 0.1, side = 1, mirror = true, up = 0.42, shape = "Wedge", size = Vector3.new(0.08, 0.5, 0), rot = Vector3.new(0, 0, -16), color = p.wing, material = ridgeMaterial, transparency = ridgeTransparency },
+		{ t = 0.42, len = 0.08, side = 1, mirror = true, up = 0.36, shape = "Wedge", size = Vector3.new(0.08, 0.38, 0), rot = Vector3.new(0, 0, -16), color = p.wing, material = ridgeMaterial, transparency = ridgeTransparency },
+		-- Wings spread out to the sides.
+		{ t = 0.5, len = 0.2, side = 1, mirror = true, up = 0.3, shape = "Wedge", size = Vector3.new(0.06, 0.9, 0), rot = Vector3.new(0, 0, -62), color = p.wing, material = ridgeMaterial, transparency = ridgeTransparency },
+		-- Tail spike off the back end.
+		{ t = 1.03, len = 0.08, shape = "Wedge", size = Vector3.new(0.14, 0.24, 0), rot = Vector3.new(0, 180, 0), color = p.scale, material = metal },
+	}
+end
+
 local LINES = {
 	{
 		name = "Hazard",
@@ -51,42 +77,33 @@ local LINES = {
 			-- Fork prongs above and below the muzzle.
 			{ t = 0, up = 0.3, size = Vector3.new(0.18, 0.1, 1), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
 			{ t = 0, up = -0.3, size = Vector3.new(0.18, 0.1, 1), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
-			-- A floating energy blade above the gun, held by two posts.
-			{ t = 0.3, len = 0.42, up = 0.75, size = Vector3.new(0.08, 0.1, 0), color = rgb(60, 230, 255), material = Enum.Material.Neon },
-			{ t = 0.16, up = 0.55, size = Vector3.new(0.08, 0.4, 0.1), color = rgb(190, 200, 220), material = Enum.Material.Metal },
-			{ t = 0.44, up = 0.55, size = Vector3.new(0.08, 0.4, 0.1), color = rgb(190, 200, 220), material = Enum.Material.Metal },
+			-- Floating energy blades above both sides, each held by two posts.
+			{ t = 0.3, len = 0.42, side = 1, mirror = true, up = 0.62, size = Vector3.new(0.08, 0.1, 0), rot = Vector3.new(0, 0, -20), color = rgb(60, 230, 255), material = Enum.Material.Neon },
+			{ t = 0.16, side = 1, mirror = true, up = 0.42, size = Vector3.new(0.08, 0.4, 0.1), rot = Vector3.new(0, 0, -20), color = rgb(190, 200, 220), material = Enum.Material.Metal },
+			{ t = 0.44, side = 1, mirror = true, up = 0.42, size = Vector3.new(0.08, 0.4, 0.1), rot = Vector3.new(0, 0, -20), color = rgb(190, 200, 220), material = Enum.Material.Metal },
 		},
 	},
 	{
-		name = "Frostbite",
+		name = "Frost Wyrm",
 		rarity = "Epic",
-		colors = { GM = rgb(225, 240, 250), BK = rgb(90, 130, 170), ST = rgb(170, 215, 245), LT = rgb(235, 248, 255), ACCENT = rgb(120, 220, 255) },
+		colors = { GM = rgb(200, 228, 245), BK = rgb(60, 100, 150), ST = rgb(235, 245, 255), LT = rgb(225, 242, 255), ACCENT = rgb(110, 220, 255) },
 		materials = { GM = Enum.Material.Ice, LT = Enum.Material.Ice },
-		decor = {
-			-- Crystal shards growing up and out of both sides.
-			{ t = 0.18, side = 1, mirror = true, up = 0.3, size = Vector3.new(0.16, 0.9, 0.24), rot = Vector3.new(-25, 0, -32), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
-			{ t = 0.34, side = 1, mirror = true, up = 0.4, size = Vector3.new(0.18, 1.2, 0.28), rot = Vector3.new(-15, 0, -24), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25 },
-			{ t = 0.5, side = 1, mirror = true, up = 0.28, size = Vector3.new(0.14, 0.75, 0.22), rot = Vector3.new(-35, 0, -38), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
-			-- An icicle under the barrel.
-			{ t = 0.12, len = 0.22, up = -0.38, shape = "Wedge", size = Vector3.new(0.18, 0.4, 0), rot = Vector3.new(0, 0, 180), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25, noKnife = true },
-		},
+		decor = dragonDecor(
+			{ scale = rgb(150, 200, 235), bone = rgb(240, 248, 255), glow = rgb(90, 220, 255), wing = rgb(170, 225, 255) },
+			Enum.Material.Glass,
+			0.25
+		),
 	},
 	{
-		name = "Emberforge",
+		name = "Inferno Drake",
 		rarity = "Legendary",
-		colors = { GM = rgb(26, 22, 24), BK = rgb(12, 10, 12), ST = rgb(255, 170, 60), LT = rgb(255, 120, 40), ACCENT = rgb(255, 80, 20) },
+		colors = { GM = rgb(120, 18, 22), BK = rgb(24, 12, 12), ST = rgb(255, 170, 60), LT = rgb(255, 120, 40), ACCENT = rgb(255, 90, 20) },
 		materials = { ST = Enum.Material.Neon },
-		decor = {
-			-- A molten core band around the body.
-			{ t = 0.3, len = 0.12, wrap = true, size = Vector3.new(0.14, 0.24, 0), color = rgb(255, 120, 30), material = Enum.Material.Neon },
-			-- Swept-back blade fins on top.
-			{ t = 0.2, len = 0.22, side = 1, mirror = true, up = 0.45, shape = "Wedge", size = Vector3.new(0.09, 0.6, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
-			{ t = 0.44, len = 0.16, side = 1, mirror = true, up = 0.38, shape = "Wedge", size = Vector3.new(0.09, 0.45, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
-			-- A lower jaw blade under the barrel.
-			{ t = 0.1, len = 0.2, up = -0.4, shape = "Wedge", size = Vector3.new(0.2, 0.44, 0), rot = Vector3.new(0, 0, 180), color = rgb(40, 34, 36), material = Enum.Material.Metal, noKnife = true },
-			-- Glowing horns beside the muzzle.
-			{ t = 0, side = 1, mirror = true, size = Vector3.new(0.1, 0.16, 0.9), rot = Vector3.new(0, 10, 0), color = rgb(255, 150, 40), material = Enum.Material.Neon, noKnife = true },
-		},
+		decor = dragonDecor(
+			{ scale = rgb(150, 24, 26), bone = rgb(245, 225, 180), glow = rgb(255, 140, 30), wing = rgb(40, 20, 22) },
+			Enum.Material.Metal,
+			0
+		),
 	},
 }
 
@@ -96,7 +113,7 @@ local DEFINITIONS = {}
 for _, weaponId in WEAPON_IDS do
 	for _, line in LINES do
 		table.insert(DEFINITIONS, {
-			id = weaponId .. "_" .. line.name,
+			id = weaponId .. "_" .. string.gsub(line.name, "%s", ""),
 			weaponId = weaponId,
 			name = line.name,
 			rarity = line.rarity,
