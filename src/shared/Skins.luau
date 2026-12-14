@@ -1,6 +1,19 @@
--- Skins: every gun skin as data. A skin recolors a weapon's parts by WeaponDesigns palette key: GM (body metal),
--- BK (dark parts), ST (steel), LT (light), and ACCENT (the weapon's accent strips and lenses). Keys a skin
--- leaves out keep the default color. No assets: skins are colors only.
+-- Skins: every gun skin as data. Skins come in lines (themed collections); each line covers every weapon.
+-- A line changes three things, all from basic Parts with no assets:
+--   colors:    recolor by WeaponDesigns palette key: GM (body metal), BK (dark parts), ST (steel), LT (light),
+--              and ACCENT (the weapon's accent strips and lenses). Keys left out keep the default color.
+--   materials: the same keys, to an Enum.Material.
+--   decor:     extra parts added to the gun, placed relative to its barrel line so one list fits every weapon.
+-- Decor entry fields:
+--   t      position along the weapon: 0 = the front tip, 1 = the back end (may go slightly below 0)
+--   len    length along the weapon as a fraction of its total length (or size.Z in studs when len is nil)
+--   size   Vector3 in studs: X = thickness sideways, Y = height, Z = length when len is nil
+--   side   0 = centered, 1 = on the side of the body; mirror = true adds the same part on the other side
+--   wrap   true: centered and as wide as the body plus size.X (a band around the gun)
+--   up     studs above (+) or below (-) the barrel line
+--   rot    Vector3 of degrees (X, Y, Z); Y and Z flip on the mirrored side. Z < 0 leans the top outward.
+--   shape  "Block" (default) or "Wedge" (thin edge toward the front)
+--   color, material, transparency; noKnife = true leaves the part off the knife
 local Skins = {}
 
 local rgb = Color3.fromRGB
@@ -14,46 +27,81 @@ Skins.Rarities = {
 	{ id = "Legendary", color = rgb(255, 190, 60), weight = 2, duplicateShards = 250, shardPrice = 1500 },
 }
 
-local function skin(weaponId, name, rarity, colors)
-	return { id = weaponId .. "_" .. string.gsub(name, "%s", ""), weaponId = weaponId, name = name, rarity = rarity, colors = colors }
-end
-
-local DEFINITIONS = {
-	skin("Pistol", "Sandstorm", "Common", { GM = rgb(196, 170, 120), BK = rgb(92, 78, 56) }),
-	skin("Pistol", "Deep Sea", "Rare", { GM = rgb(30, 80, 140), BK = rgb(14, 30, 60), ACCENT = rgb(80, 220, 255) }),
-	skin("Pistol", "Venom", "Epic", { GM = rgb(60, 20, 90), BK = rgb(24, 10, 36), ACCENT = rgb(150, 255, 60) }),
-	skin("Pistol", "Solar Flare", "Legendary", { GM = rgb(250, 240, 225), BK = rgb(40, 30, 24), ST = rgb(255, 200, 80), ACCENT = rgb(255, 110, 30) }),
-
-	skin("HeavyPistol", "Gunmetal Red", "Common", { GM = rgb(120, 40, 40), BK = rgb(40, 20, 20) }),
-	skin("HeavyPistol", "Arctic", "Rare", { GM = rgb(225, 232, 240), BK = rgb(120, 140, 165), ACCENT = rgb(120, 200, 255) }),
-	skin("HeavyPistol", "Royal", "Epic", { GM = rgb(50, 30, 110), BK = rgb(20, 14, 44), ST = rgb(230, 190, 90), ACCENT = rgb(255, 215, 90) }),
-	skin("HeavyPistol", "Molten", "Legendary", { GM = rgb(30, 26, 26), BK = rgb(12, 10, 10), ST = rgb(255, 150, 60), ACCENT = rgb(255, 70, 20) }),
-
-	skin("SMG", "Olive", "Common", { GM = rgb(96, 108, 70), BK = rgb(44, 50, 34) }),
-	skin("SMG", "Bubblegum", "Rare", { GM = rgb(255, 150, 200), BK = rgb(110, 50, 90), ACCENT = rgb(120, 255, 240) }),
-	skin("SMG", "Circuit", "Epic", { GM = rgb(20, 44, 40), BK = rgb(10, 20, 20), ST = rgb(200, 210, 215), ACCENT = rgb(0, 255, 170) }),
-	skin("SMG", "Hornet", "Legendary", { GM = rgb(255, 205, 40), BK = rgb(18, 18, 20), ST = rgb(40, 40, 44), ACCENT = rgb(255, 255, 255) }),
-
-	skin("Shotgun", "Walnut", "Common", { GM = rgb(90, 96, 104), BK = rgb(120, 78, 46) }),
-	skin("Shotgun", "Coral", "Rare", { GM = rgb(250, 120, 100), BK = rgb(70, 40, 50), ACCENT = rgb(255, 230, 120) }),
-	skin("Shotgun", "Toxic", "Epic", { GM = rgb(40, 56, 30), BK = rgb(16, 22, 14), ST = rgb(170, 190, 150), ACCENT = rgb(190, 255, 40) }),
-	skin("Shotgun", "Dragon", "Legendary", { GM = rgb(170, 24, 30), BK = rgb(24, 12, 12), ST = rgb(240, 200, 90), ACCENT = rgb(255, 170, 40) }),
-
-	skin("AssaultRifle", "Desert", "Common", { GM = rgb(200, 176, 130), BK = rgb(110, 92, 64) }),
-	skin("AssaultRifle", "Cobalt", "Rare", { GM = rgb(40, 90, 200), BK = rgb(18, 30, 70), ACCENT = rgb(150, 220, 255) }),
-	skin("AssaultRifle", "Nebula", "Epic", { GM = rgb(70, 30, 120), BK = rgb(20, 14, 50), ST = rgb(200, 170, 255), ACCENT = rgb(255, 90, 220) }),
-	skin("AssaultRifle", "Aurum", "Legendary", { GM = rgb(240, 200, 80), BK = rgb(250, 248, 240), ST = rgb(255, 230, 150), ACCENT = rgb(120, 230, 255) }),
-
-	skin("SniperRifle", "Forest", "Common", { GM = rgb(60, 90, 60), BK = rgb(30, 44, 30) }),
-	skin("SniperRifle", "Glacier", "Rare", { GM = rgb(200, 230, 245), BK = rgb(70, 110, 150), ACCENT = rgb(90, 190, 255) }),
-	skin("SniperRifle", "Phantom", "Epic", { GM = rgb(26, 26, 34), BK = rgb(10, 10, 14), ST = rgb(120, 120, 140), ACCENT = rgb(255, 60, 90) }),
-	skin("SniperRifle", "Prism", "Legendary", { GM = rgb(245, 245, 250), BK = rgb(80, 60, 200), ST = rgb(60, 220, 200), ACCENT = rgb(255, 80, 200) }),
-
-	skin("Knife", "Rust", "Common", { BK = rgb(110, 60, 36), LT = rgb(180, 150, 130) }),
-	skin("Knife", "Sapphire", "Rare", { BK = rgb(20, 40, 100), LT = rgb(110, 170, 255), ACCENT = rgb(200, 235, 255) }),
-	skin("Knife", "Amethyst", "Epic", { BK = rgb(40, 20, 70), ST = rgb(200, 170, 255), LT = rgb(180, 110, 255), ACCENT = rgb(255, 130, 240) }),
-	skin("Knife", "Ember", "Legendary", { BK = rgb(20, 16, 16), ST = rgb(255, 190, 80), LT = rgb(255, 120, 40), ACCENT = rgb(255, 230, 120) }),
+local LINES = {
+	{
+		name = "Hazard",
+		rarity = "Common",
+		colors = { GM = rgb(245, 200, 40), BK = rgb(30, 30, 34), ST = rgb(70, 70, 76), LT = rgb(245, 200, 40), ACCENT = rgb(255, 90, 30) },
+		materials = {},
+		decor = {
+			{ t = 0.14, wrap = true, size = Vector3.new(0.06, 0.4, 0.1), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
+			{ t = 0.24, wrap = true, size = Vector3.new(0.06, 0.4, 0.1), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
+			{ t = 0.34, wrap = true, size = Vector3.new(0.06, 0.4, 0.1), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
+		},
+	},
+	{
+		name = "Voltline",
+		rarity = "Rare",
+		colors = { GM = rgb(24, 34, 70), BK = rgb(12, 16, 34), ST = rgb(190, 200, 220), LT = rgb(200, 215, 240), ACCENT = rgb(60, 230, 255) },
+		materials = {},
+		decor = {
+			-- Energy rails along both sides.
+			{ t = 0.3, len = 0.5, side = 1, mirror = true, size = Vector3.new(0.05, 0.08, 0), color = rgb(60, 230, 255), material = Enum.Material.Neon },
+			{ t = 0.22, len = 0.3, side = 1, mirror = true, up = -0.14, size = Vector3.new(0.04, 0.05, 0), color = rgb(150, 240, 255), material = Enum.Material.Neon },
+			-- Fork prongs above and below the muzzle.
+			{ t = 0, up = 0.27, size = Vector3.new(0.14, 0.07, 0.6), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
+			{ t = 0, up = -0.27, size = Vector3.new(0.14, 0.07, 0.6), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
+		},
+	},
+	{
+		name = "Frostbite",
+		rarity = "Epic",
+		colors = { GM = rgb(225, 240, 250), BK = rgb(90, 130, 170), ST = rgb(170, 215, 245), LT = rgb(235, 248, 255), ACCENT = rgb(120, 220, 255) },
+		materials = { GM = Enum.Material.Ice, LT = Enum.Material.Ice },
+		decor = {
+			-- Crystal shards growing up and out of both sides.
+			{ t = 0.18, side = 1, mirror = true, up = 0.2, size = Vector3.new(0.1, 0.55, 0.16), rot = Vector3.new(-25, 0, -32), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
+			{ t = 0.34, side = 1, mirror = true, up = 0.24, size = Vector3.new(0.12, 0.7, 0.18), rot = Vector3.new(-15, 0, -24), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25 },
+			{ t = 0.5, side = 1, mirror = true, up = 0.18, size = Vector3.new(0.09, 0.45, 0.14), rot = Vector3.new(-35, 0, -38), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
+			-- An icicle under the barrel.
+			{ t = 0.12, len = 0.18, up = -0.3, shape = "Wedge", size = Vector3.new(0.12, 0.24, 0), rot = Vector3.new(0, 0, 180), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25, noKnife = true },
+		},
+	},
+	{
+		name = "Emberforge",
+		rarity = "Legendary",
+		colors = { GM = rgb(26, 22, 24), BK = rgb(12, 10, 12), ST = rgb(255, 170, 60), LT = rgb(255, 120, 40), ACCENT = rgb(255, 80, 20) },
+		materials = { ST = Enum.Material.Neon },
+		decor = {
+			-- A molten core band around the body.
+			{ t = 0.3, len = 0.12, wrap = true, size = Vector3.new(0.1, 0.16, 0), color = rgb(255, 120, 30), material = Enum.Material.Neon },
+			-- Swept-back blade fins on top.
+			{ t = 0.2, len = 0.22, side = 1, mirror = true, up = 0.34, shape = "Wedge", size = Vector3.new(0.06, 0.38, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
+			{ t = 0.44, len = 0.16, side = 1, mirror = true, up = 0.3, shape = "Wedge", size = Vector3.new(0.06, 0.28, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
+			-- A lower jaw blade under the barrel.
+			{ t = 0.1, len = 0.2, up = -0.32, shape = "Wedge", size = Vector3.new(0.16, 0.28, 0), rot = Vector3.new(0, 0, 180), color = rgb(40, 34, 36), material = Enum.Material.Metal, noKnife = true },
+			-- Glowing horns beside the muzzle.
+			{ t = 0, side = 1, mirror = true, size = Vector3.new(0.06, 0.12, 0.5), rot = Vector3.new(0, 10, 0), color = rgb(255, 150, 40), material = Enum.Material.Neon, noKnife = true },
+		},
+	},
 }
+
+local WEAPON_IDS = { "Pistol", "HeavyPistol", "SMG", "Shotgun", "AssaultRifle", "SniperRifle", "Knife" }
+
+local DEFINITIONS = {}
+for _, weaponId in WEAPON_IDS do
+	for _, line in LINES do
+		table.insert(DEFINITIONS, {
+			id = weaponId .. "_" .. line.name,
+			weaponId = weaponId,
+			name = line.name,
+			rarity = line.rarity,
+			colors = line.colors,
+			materials = line.materials,
+			decor = line.decor,
+		})
+	end
+end
 
 local byId = {}
 local byWeapon = {}
