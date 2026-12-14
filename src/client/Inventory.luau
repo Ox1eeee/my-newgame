@@ -1,6 +1,7 @@
--- Inventory: the skins screen (lobby only). Pick a weapon on the left, then a look on the right: the default
--- or any skin you own. I on PC, the SKINS button on mobile. The server decides what is owned and equipped.
+-- Inventory: the skins screen (lobby only). Pick a weapon on the left; a big rotating preview shows the look
+-- you tap in the row below it (the default or any skin). EQUIP works for skins you own. I on PC, the SKINS button on mobile. The server decides what is owned and equipped.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -23,11 +24,19 @@ local DEFAULT_COLOR = Color3.fromRGB(205, 210, 220)
 local TEXT = Color3.new(1, 1, 1)
 local FONT = Enum.Font.GothamBold
 local PREVIEW_FOV = 30
-local PREVIEW_MARGIN = 1.25
+local PREVIEW_MARGIN = 1.1
+local PREVIEW_SPIN_DEGREES = 40 -- per second
+local PREVIEW_CAMERA_HEIGHT = 0.3 -- how far above the gun the orbiting camera sits (0 = level)
 local IN_MATCH_ATTRIBUTE = "InMatch"
 
 local player = Players.LocalPlayer
 local gui, backdrop, openButton, shardsLabel, weaponColumn, cardArea
+local previewViewport, previewName, previewCamera
+local previewCenter = Vector3.zero
+local previewDistance = 10
+local previewAngle = 0
+local previewSkin = nil -- the skin id shown in the big preview (nil = the default look)
+local spinConnection = nil
 local weaponButtons = {} -- [weaponId] = TextButton
 local open = false
 local selectedWeapon = WeaponDesigns.Order[1]
@@ -68,30 +77,40 @@ local function button(parent, text, size, position, color)
 	return b
 end
 
--- A ViewportFrame showing the weapon from its right side (barrel pointing right) with the skin applied.
-local function preview(parent, weaponId, skinId)
-	local viewport = Instance.new("ViewportFrame")
-	viewport.BackgroundTransparency = 1
-	viewport.Size = UDim2.fromScale(1, 0.55)
-	viewport.Ambient = Color3.fromRGB(200, 200, 200)
-	viewport.LightColor = Color3.new(1, 1, 1)
-	viewport.Parent = parent
+-- Shows the whole weapon with the skin applied in the big viewport. The camera orbits it (see spin()).
+local function showPreview(weaponId, skinId)
+	previewViewport:ClearAllChildren()
 	local model = WeaponModels.build(weaponId, "icon")
-	local boundsCFrame, boundsSize = WeaponModels.getBounds(weaponId)
-	if not model or not boundsCFrame then
+	if not model then
 		return
 	end
 	WeaponModels.applySkin(model, weaponId, skinId)
-	model.Parent = viewport
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = PREVIEW_FOV
-	local maxDimension = math.max(boundsSize.X, boundsSize.Y, boundsSize.Z)
-	local distance = (maxDimension / 2) / math.tan(math.rad(PREVIEW_FOV / 2)) * PREVIEW_MARGIN
-	local center = boundsCFrame.Position
-	camera.CFrame = CFrame.lookAt(center + Vector3.new(distance, 0, 0), center)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
+	model.Parent = previewViewport
+	local boundsCFrame, boundsSize = model:GetBoundingBox()
+	previewCenter = boundsCFrame.Position
+	-- Far enough that the bounding sphere fits the viewport's height; the viewport is wider than tall.
+	previewDistance = (boundsSize.Magnitude / 2) / math.sin(math.rad(PREVIEW_FOV / 2)) * PREVIEW_MARGIN
+	previewCamera = Instance.new("Camera")
+	previewCamera.FieldOfView = PREVIEW_FOV
+	previewCamera.Parent = previewViewport
+	previewViewport.CurrentCamera = previewCamera
+
+	local skin = skinId and Skins.get(skinId)
+	local rarity = skin and Skins.getRarity(skin.rarity)
+	previewName.Text = if skin then string.upper(skin.name) else "DEFAULT"
+	previewName.TextColor3 = if rarity then rarity.color else DEFAULT_COLOR
 end
+
+local function spin(deltaTime)
+	if not previewCamera then
+		return
+	end
+	previewAngle = (previewAngle + math.rad(PREVIEW_SPIN_DEGREES) * deltaTime) % (2 * math.pi)
+	local direction = Vector3.new(math.cos(previewAngle), PREVIEW_CAMERA_HEIGHT, math.sin(previewAngle)).Unit
+	previewCamera.CFrame = CFrame.lookAt(previewCenter + direction * previewDistance, previewCenter)
+end
+
+local refresh
 
 local function makeCard(index, count, weaponId, skin)
 	local skinId = skin and skin.id
@@ -99,34 +118,41 @@ local function makeCard(index, count, weaponId, skin)
 	local isOwned = skin == nil or owned[skinId] == true
 	local isEquipped = equipped[weaponId] == skinId
 
+	-- The whole card is a button: tapping it shows that skin in the big preview, owned or not.
 	local width = 1 / count
-	local card = Instance.new("Frame")
+	local card = Instance.new("TextButton")
+	card.Text = ""
+	card.AutoButtonColor = false
 	card.BackgroundColor3 = CARD_COLOR
 	card.Size = UDim2.fromScale(width - 0.02, 1)
 	card.Position = UDim2.fromScale((index - 1) * width + 0.01, 0)
 	corner(card, 0.06)
 	card.Parent = cardArea
-	if isEquipped then
+	if previewSkin == skinId then
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = SELECTED_COLOR
+		stroke.Color = if rarity then rarity.color else DEFAULT_COLOR
 		stroke.Thickness = 3
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = card
 	end
+	card.Activated:Connect(function()
+		previewSkin = skinId
+		refresh()
+	end)
 
-	preview(card, weaponId, skinId)
-	label(card, if skin then skin.name else "Default", UDim2.fromScale(0.9, 0.12), UDim2.fromScale(0.05, 0.56))
+	label(card, if skin then skin.name else "Default", UDim2.fromScale(0.9, 0.24), UDim2.fromScale(0.05, 0.06))
 	label(
 		card,
 		if rarity then string.upper(rarity.id) else "STANDARD",
-		UDim2.fromScale(0.9, 0.08),
-		UDim2.fromScale(0.05, 0.69),
+		UDim2.fromScale(0.9, 0.16),
+		UDim2.fromScale(0.05, 0.32),
 		if rarity then rarity.color else DEFAULT_COLOR
 	)
 	local action = button(
 		card,
 		if isEquipped then "EQUIPPED" elseif isOwned then "EQUIP" else "LOCKED",
-		UDim2.fromScale(0.8, 0.16),
-		UDim2.fromScale(0.1, 0.8),
+		UDim2.fromScale(0.8, 0.36),
+		UDim2.fromScale(0.1, 0.56),
 		if isEquipped then SELECTED_COLOR elseif isOwned then CARD_COLOR else LOCKED_COLOR
 	)
 	action.AutoButtonColor = isOwned and not isEquipped
@@ -138,12 +164,13 @@ local function makeCard(index, count, weaponId, skin)
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = action
 		action.Activated:Connect(function()
+			previewSkin = skinId
 			Remotes.get("SkinEquipRequest"):FireServer(weaponId, skinId)
 		end)
 	end
 end
 
-local function refresh()
+function refresh()
 	if not open then
 		return
 	end
@@ -157,6 +184,7 @@ local function refresh()
 	for index, skin in skins do
 		makeCard(index + 1, #skins + 1, selectedWeapon, skin)
 	end
+	showPreview(selectedWeapon, previewSkin)
 end
 
 local function setOpen(value)
@@ -164,10 +192,18 @@ local function setOpen(value)
 	open = value
 	backdrop.Visible = value
 	CameraController.setCursorFree(value, "inventory")
+	if spinConnection then
+		spinConnection:Disconnect()
+		spinConnection = nil
+	end
 	if value then
+		previewSkin = equipped[selectedWeapon]
 		refresh()
+		spinConnection = RunService.RenderStepped:Connect(spin)
 	else
 		cardArea:ClearAllChildren()
+		previewViewport:ClearAllChildren()
+		previewCamera = nil
 	end
 end
 
@@ -255,15 +291,30 @@ local function build()
 		)
 		weaponButton.Activated:Connect(function()
 			selectedWeapon = weaponId
+			previewSkin = equipped[weaponId]
 			refresh()
 		end)
 		weaponButtons[weaponId] = weaponButton
 	end
 
+	previewViewport = Instance.new("ViewportFrame")
+	previewViewport.BackgroundColor3 = CARD_COLOR
+	previewViewport.Size = UDim2.fromScale(0.72, 0.5)
+	previewViewport.Position = UDim2.fromScale(0.25, 0.16)
+	previewViewport.Ambient = Color3.fromRGB(170, 170, 180)
+	previewViewport.LightColor = Color3.new(1, 1, 1)
+	previewViewport.LightDirection = Vector3.new(-1, -2, -1)
+	corner(previewViewport, 0.04)
+	previewViewport.Parent = panel
+	-- A sibling of the viewport (not a child): showPreview clears the viewport's children.
+	previewName = label(panel, "", UDim2.fromScale(0.3, 0.06), UDim2.fromScale(0.27, 0.18))
+	previewName.TextXAlignment = Enum.TextXAlignment.Left
+	previewName.ZIndex = 2
+
 	cardArea = Instance.new("Frame")
 	cardArea.BackgroundTransparency = 1
-	cardArea.Size = UDim2.fromScale(0.72, 0.8)
-	cardArea.Position = UDim2.fromScale(0.25, 0.16)
+	cardArea.Size = UDim2.fromScale(0.72, 0.27)
+	cardArea.Position = UDim2.fromScale(0.25, 0.69)
 	cardArea.Parent = panel
 
 	gui.Parent = player:WaitForChild("PlayerGui")

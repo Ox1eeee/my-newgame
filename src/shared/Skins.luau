@@ -34,9 +34,9 @@ local LINES = {
 		colors = { GM = rgb(245, 200, 40), BK = rgb(30, 30, 34), ST = rgb(70, 70, 76), LT = rgb(245, 200, 40), ACCENT = rgb(255, 90, 30) },
 		materials = {},
 		decor = {
-			{ t = 0.14, wrap = true, size = Vector3.new(0.06, 0.4, 0.1), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
-			{ t = 0.24, wrap = true, size = Vector3.new(0.06, 0.4, 0.1), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
-			{ t = 0.34, wrap = true, size = Vector3.new(0.06, 0.4, 0.1), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
+			{ t = 0.14, wrap = true, size = Vector3.new(0.1, 0.5, 0.16), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
+			{ t = 0.24, wrap = true, size = Vector3.new(0.1, 0.5, 0.16), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
+			{ t = 0.34, wrap = true, size = Vector3.new(0.1, 0.5, 0.16), color = rgb(24, 24, 28), material = Enum.Material.SmoothPlastic },
 		},
 	},
 	{
@@ -46,11 +46,15 @@ local LINES = {
 		materials = {},
 		decor = {
 			-- Energy rails along both sides.
-			{ t = 0.3, len = 0.5, side = 1, mirror = true, size = Vector3.new(0.05, 0.08, 0), color = rgb(60, 230, 255), material = Enum.Material.Neon },
-			{ t = 0.22, len = 0.3, side = 1, mirror = true, up = -0.14, size = Vector3.new(0.04, 0.05, 0), color = rgb(150, 240, 255), material = Enum.Material.Neon },
+			{ t = 0.3, len = 0.5, side = 1, mirror = true, size = Vector3.new(0.08, 0.14, 0), color = rgb(60, 230, 255), material = Enum.Material.Neon },
+			{ t = 0.22, len = 0.3, side = 1, mirror = true, up = -0.2, size = Vector3.new(0.06, 0.08, 0), color = rgb(150, 240, 255), material = Enum.Material.Neon },
 			-- Fork prongs above and below the muzzle.
-			{ t = 0, up = 0.27, size = Vector3.new(0.14, 0.07, 0.6), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
-			{ t = 0, up = -0.27, size = Vector3.new(0.14, 0.07, 0.6), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
+			{ t = 0, up = 0.3, size = Vector3.new(0.18, 0.1, 1), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
+			{ t = 0, up = -0.3, size = Vector3.new(0.18, 0.1, 1), color = rgb(190, 200, 220), material = Enum.Material.Metal, noKnife = true },
+			-- A floating energy blade above the gun, held by two posts.
+			{ t = 0.3, len = 0.42, up = 0.75, size = Vector3.new(0.08, 0.1, 0), color = rgb(60, 230, 255), material = Enum.Material.Neon },
+			{ t = 0.16, up = 0.55, size = Vector3.new(0.08, 0.4, 0.1), color = rgb(190, 200, 220), material = Enum.Material.Metal },
+			{ t = 0.44, up = 0.55, size = Vector3.new(0.08, 0.4, 0.1), color = rgb(190, 200, 220), material = Enum.Material.Metal },
 		},
 	},
 	{
@@ -60,11 +64,11 @@ local LINES = {
 		materials = { GM = Enum.Material.Ice, LT = Enum.Material.Ice },
 		decor = {
 			-- Crystal shards growing up and out of both sides.
-			{ t = 0.18, side = 1, mirror = true, up = 0.2, size = Vector3.new(0.1, 0.55, 0.16), rot = Vector3.new(-25, 0, -32), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
-			{ t = 0.34, side = 1, mirror = true, up = 0.24, size = Vector3.new(0.12, 0.7, 0.18), rot = Vector3.new(-15, 0, -24), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25 },
-			{ t = 0.5, side = 1, mirror = true, up = 0.18, size = Vector3.new(0.09, 0.45, 0.14), rot = Vector3.new(-35, 0, -38), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
+			{ t = 0.18, side = 1, mirror = true, up = 0.3, size = Vector3.new(0.16, 0.9, 0.24), rot = Vector3.new(-25, 0, -32), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
+			{ t = 0.34, side = 1, mirror = true, up = 0.4, size = Vector3.new(0.18, 1.2, 0.28), rot = Vector3.new(-15, 0, -24), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25 },
+			{ t = 0.5, side = 1, mirror = true, up = 0.28, size = Vector3.new(0.14, 0.75, 0.22), rot = Vector3.new(-35, 0, -38), color = rgb(150, 220, 255), material = Enum.Material.Glass, transparency = 0.25 },
 			-- An icicle under the barrel.
-			{ t = 0.12, len = 0.18, up = -0.3, shape = "Wedge", size = Vector3.new(0.12, 0.24, 0), rot = Vector3.new(0, 0, 180), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25, noKnife = true },
+			{ t = 0.12, len = 0.22, up = -0.38, shape = "Wedge", size = Vector3.new(0.18, 0.4, 0), rot = Vector3.new(0, 0, 180), color = rgb(190, 235, 255), material = Enum.Material.Glass, transparency = 0.25, noKnife = true },
 		},
 	},
 	{
@@ -74,14 +78,14 @@ local LINES = {
 		materials = { ST = Enum.Material.Neon },
 		decor = {
 			-- A molten core band around the body.
-			{ t = 0.3, len = 0.12, wrap = true, size = Vector3.new(0.1, 0.16, 0), color = rgb(255, 120, 30), material = Enum.Material.Neon },
+			{ t = 0.3, len = 0.12, wrap = true, size = Vector3.new(0.14, 0.24, 0), color = rgb(255, 120, 30), material = Enum.Material.Neon },
 			-- Swept-back blade fins on top.
-			{ t = 0.2, len = 0.22, side = 1, mirror = true, up = 0.34, shape = "Wedge", size = Vector3.new(0.06, 0.38, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
-			{ t = 0.44, len = 0.16, side = 1, mirror = true, up = 0.3, shape = "Wedge", size = Vector3.new(0.06, 0.28, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
+			{ t = 0.2, len = 0.22, side = 1, mirror = true, up = 0.45, shape = "Wedge", size = Vector3.new(0.09, 0.6, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
+			{ t = 0.44, len = 0.16, side = 1, mirror = true, up = 0.38, shape = "Wedge", size = Vector3.new(0.09, 0.45, 0), rot = Vector3.new(0, 0, -14), color = rgb(40, 34, 36), material = Enum.Material.Metal },
 			-- A lower jaw blade under the barrel.
-			{ t = 0.1, len = 0.2, up = -0.32, shape = "Wedge", size = Vector3.new(0.16, 0.28, 0), rot = Vector3.new(0, 0, 180), color = rgb(40, 34, 36), material = Enum.Material.Metal, noKnife = true },
+			{ t = 0.1, len = 0.2, up = -0.4, shape = "Wedge", size = Vector3.new(0.2, 0.44, 0), rot = Vector3.new(0, 0, 180), color = rgb(40, 34, 36), material = Enum.Material.Metal, noKnife = true },
 			-- Glowing horns beside the muzzle.
-			{ t = 0, side = 1, mirror = true, size = Vector3.new(0.06, 0.12, 0.5), rot = Vector3.new(0, 10, 0), color = rgb(255, 150, 40), material = Enum.Material.Neon, noKnife = true },
+			{ t = 0, side = 1, mirror = true, size = Vector3.new(0.1, 0.16, 0.9), rot = Vector3.new(0, 10, 0), color = rgb(255, 150, 40), material = Enum.Material.Neon, noKnife = true },
 		},
 	},
 }
